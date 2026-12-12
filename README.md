@@ -6,10 +6,10 @@ Sistem kaunter (POS) untuk kedai F&B kecil. Ia berjalan dalam pelayar pada table
 
 ## Apa yang ada
 
-- **Jualan:** menu ikut kategori, troli, pesanan Kedai / Pickup / Apps (Grab, Shopee, Foodpanda, Misi), diskaun, caj delivery, simpan pesanan untuk bayar kemudian.
-- **Bayaran:** Tunai (dengan baki dan pembundaran 5 sen), Kad, DuitNow QR, e-Wallet, Apps.
+- **Jualan:** menu ikut kategori, troli, pesanan Kedai / Pickup / Apps (Grab, Shopee, Foodpanda, Misi), diskaun, caj delivery.
+- **Bayaran:** Tunai (dengan baki dan pembundaran 5 sen), Kad, DuitNow QR, e-Wallet, Apps, atau **Belum bayar** untuk customer yang bayar kemudian.
 - **Resit:** cetak, salin teks atau simpan sebagai fail .txt.
-- **Pesanan:** sejarah ikut tarikh, batal pesanan.
+- **Pesanan:** sejarah ikut tarikh, senarai pesanan belum bayar, bayar kemudian, ubah item pesanan belum bayar, batal pesanan.
 - **Laporan:** kutipan ikut jam atau hari, saluran jualan, kaedah bayaran, item terlaris, ringkasan tutup kedai, eksport CSV.
 - **Menu dan Tetapan:** tambah dan ubah item, tanda habis stok, susun kategori dan item, tema warna.
 
@@ -19,14 +19,13 @@ Semua data ada dalam Google Sheet **Jualan Kaunter POS**:
 
 | Tab | Isi | Boleh diubah terus dalam sheet? |
 |---|---|---|
-| Jualan | Satu baris setiap pesanan | Jangan. Batal pesanan melalui kaunter. |
+| Jualan | Satu baris setiap pesanan. Lajur **Status**: Dibayar, Belum bayar atau Dibatalkan | Jangan. Bayar atau batal pesanan melalui kaunter. |
 | Item | Satu baris setiap item yang dijual | Jangan |
 | Ringkasan harian | Jumlah setiap hari (formula) | Jangan |
 | Item terlaris | Kedudukan item (formula) | Jangan |
 | Ikut staf | Jumlah item setiap staf ikut kategori, untuk kiraan gaji (formula) | Ya, tarikh di **B1** dan **B2** sahaja |
 | Menu | Senarai menu | Ya: nama, harga, kategori, pilihan, stok |
 | Tetapan | Nama kedai, alamat, SST dan lain-lain | Ya, lajur **Nilai** sahaja |
-| Tertangguh | Pesanan yang belum dibayar | Jangan |
 
 Jangan tukar nama tab atau susunan lajur. Kaunter bergantung padanya.
 
@@ -82,6 +81,20 @@ Untuk tablet di kaunter, panjangkan masa skrin padam: **Settings → Display →
 
 Di iPhone atau iPad, gunakan Safari: butang **Share → Add to Home Screen**.
 
+## Pesanan belum bayar
+
+Untuk customer yang ambil pesanan dahulu dan bayar kemudian:
+
+1. Masukkan pesanan seperti biasa dan tekan **Bayar**.
+2. Pilih **Belum bayar**, kemudian **Simpan, belum bayar**. Pesanan terus masuk ke page **Pesanan** dengan status **Belum bayar** dan nombor pesanannya sendiri. Resit boleh dicetak sebagai bil, bertanda `*** BELUM BAYAR ***`.
+3. Tab **Pesanan** menunjukkan bilangan pesanan belum bayar. Di bahagian atas page Pesanan, kotak **Belum bayar** menyenaraikan semua pesanan belum bayar dari semua tarikh.
+4. Bila customer bayar, tekan **Bayar** pada pesanan itu (atau ketik pesanan, kemudian **Bayar**). Pilih kaedah bayaran seperti biasa. Resit penuh dicetak dengan masa bayaran.
+5. Jika customer tambah atau buang item sebelum bayar, ketik pesanan dan tekan **Ubah item**. Pesanan dibuka di troli. Selepas mengubah, tekan **Bayar**, kemudian bayar terus atau pilih **Belum bayar** untuk simpan perubahan. **Tutup tanpa simpan** membuang perubahan dan pesanan kekal seperti asal.
+
+Jualan belum bayar tidak dikira dalam kutipan, laporan, kaedah bayaran atau kiraan gaji staf (semua formula dalam sheet mengira status **Dibayar** sahaja). Bila dibayar, ia dikira pada **tarikh pesanan dibuat**, bukan tarikh bayar. Contohnya pesanan 11 Dis yang dibayar 13 Dis masuk laporan 11 Dis. Staf pesanan kekal staf yang mengambil pesanan.
+
+Dalam Google Sheet, pesanan belum bayar boleh dilihat dengan menapis lajur **Status** dalam tab Jualan.
+
 ## Staf dan kiraan gaji
 
 1. Tambah nama staf di kaunter: **Tetapan → Staf → Tambah**.
@@ -100,6 +113,12 @@ Jika anda menukar PIN atau saya hantar versi baharu `Code.gs`:
 3. Pada **Version**, pilih **New version**, kemudian tekan **Deploy**.
 
 URL kekal sama, jadi peranti tidak perlu disambung semula. Hanya jika PIN ditukar, masukkan PIN baharu di setiap peranti.
+
+Selepas kemas kini, buka **Tetapan → Segerak sekarang** di kaunter (atau muat semula kaunter). Pilihan **Belum bayar** dikunci sehingga kaunter bersambung ke skrip versi baharu.
+
+### Tab Tertangguh (versi lama)
+
+Versi lama ada fungsi **Simpan dulu / Tertangguh**. Ia sudah diganti dengan **Belum bayar**. Sebelum mengemas kini skrip, selesaikan dahulu semua pesanan dalam Tertangguh. Selepas skrip baharu di-deploy, tab **Tertangguh** dalam Google Sheet tidak digunakan lagi dan boleh dipadam.
 
 ## Cetak resit
 

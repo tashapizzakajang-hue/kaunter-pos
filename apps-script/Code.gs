@@ -1,9 +1,9 @@
 /**
  * Kaunter POS: skrip Google Sheets.
  *
- * Skrip ini menjadikan Google Sheet ini pangkalan data kaunter: menu, tetapan,
- * pesanan tertangguh dan jualan. Kaunter (index.html) memanggil skrip ini
- * melalui URL "Web app".
+ * Skrip ini menjadikan Google Sheet ini pangkalan data kaunter: menu, tetapan
+ * dan jualan (termasuk pesanan yang belum dibayar). Kaunter (index.html)
+ * memanggil skrip ini melalui URL "Web app".
  *
  * Persediaan (sekali sahaja):
  *   1. Tukar PIN di bawah kepada nombor rahsia anda sendiri.
@@ -17,7 +17,11 @@
  */
 const PIN = 'TUKAR-PIN-INI';
 
-const SH = { sales: 'Jualan', items: 'Item', menu: 'Menu', config: 'Tetapan', open: 'Tertangguh' };
+// Versi ciri skrip. Kaunter menyemak nombor ini: 2 = pesanan Belum bayar.
+const VER = 2;
+const SH = { sales: 'Jualan', items: 'Item', menu: 'Menu', config: 'Tetapan' };
+// Lajur Status dalam tab Jualan dan Item. Formula dalam sheet mengira "Dibayar" sahaja.
+const ST = { paid: 'Dibayar', unpaid: 'Belum bayar', void: 'Dibatalkan' };
 // Jualan: A Tarikh, B Masa, C No, D Jenis, E Nama, F Item, G Jumlah kecil, H Diskaun, I Caj perkhidmatan,
 // J SST, K Caj delivery, L Pembundaran, M Jumlah, N Bayaran, O Status, P ID, Q Data (JSON), R Staf
 const SALES_COLS = 18, C_DATE = 1, C_TIME = 2, C_NO = 3, C_STATUS = 15, C_ID = 16, C_DATA = 17, C_STAFF = 18;
@@ -54,23 +58,25 @@ function doPost(e) {
 }
 
 const ACTIONS = {
-  ping: () => ({ ok: true, name: readConfig_().name || '', sheetUrl: ss_().getUrl(), rev: rev_() }),
+  ping: () => ({ ok: true, ver: VER, name: readConfig_().name || '', sheetUrl: ss_().getUrl(), rev: rev_() }),
   sync: req => {
     const cur = rev_();
-    if (req.rev !== null && req.rev !== undefined && Number(req.rev) === cur) return { same: true, rev: cur };
+    if (req.rev !== null && req.rev !== undefined && Number(req.rev) === cur) return { same: true, rev: cur, ver: VER };
     const date = String(req.date || '');
     const days = date ? readOrders_(date, date) : {};
-    return { rev: cur, sheetUrl: ss_().getUrl(), config: readConfig_(), menu: readMenu_(), open: readOpen_(), today: days[date] || null };
+    return { ver: VER, rev: cur, sheetUrl: ss_().getUrl(), config: readConfig_(), menu: readMenu_(), unpaid: readUnpaid_(), today: days[date] || null };
   },
   orders: req => ({ days: readOrders_(String(req.from), String(req.to)), rev: rev_() }),
-  addOrder: req => write_(() => ({ order: addOrder_(String(req.date), req.order) })),
-  voidOrder: req => write_(() => ({ order: voidOrder_(String(req.id)) })),
+  addOrder: req => write_(() => {
+    const o = addOrder_(String(req.date), req.order);
+    return o.status === 'unpaid' ? { order: o, unpaid: readUnpaid_() } : { order: o };
+  }),
+  updateOrder: req => write_(() => { const r = updateOrder_(req.order, req.base); return { order: r.order, date: r.date, unpaid: readUnpaid_() }; }),
+  voidOrder: req => write_(() => ({ order: voidOrder_(String(req.id)), unpaid: readUnpaid_() })),
   saveItem: req => write_(() => { saveItem_(req.item); return { menu: readMenu_() }; }),
   saveItems: req => write_(() => { (req.items || []).forEach(saveItem_); return { menu: readMenu_() }; }),
   deleteItem: req => write_(() => { deleteRowById_(SH.menu, String(req.id)); return { menu: readMenu_() }; }),
   saveConfig: req => write_(() => { writeConfig_(req.config || {}); return { config: readConfig_() }; }),
-  saveOpen: req => write_(() => { saveOpen_(req.ticket, req.label); return { open: readOpen_() }; }),
-  deleteOpen: req => write_(() => { deleteRowById_(SH.open, String(req.id)); return { open: readOpen_() }; }),
 };
 
 /* ---------- helpers ---------- */
@@ -110,6 +116,13 @@ function findRow_(sh, col, id) {
   return cell ? cell.getRow() : 0;
 }
 function deleteRowById_(name, id) { const sh = sheet_(name), r = findRow_(sh, 1, id); if (r) sh.deleteRow(r); }
+// Writing below the last row of a tab fails, so add rows first when a write would go past it.
+function ensureRows_(sh, lastRow) {
+  const max = sh.getMaxRows();
+  if (lastRow > max) sh.insertRowsAfter(max, Math.max(lastRow - max, 500));
+}
+const statusName_ = s => ST[s] || ST.paid;
+const statusKey_ = v => { const s = String(v); return s === ST.void ? 'void' : s === ST.unpaid ? 'unpaid' : 'paid'; };
 function timeOf_(t) { return Utilities.formatDate(new Date(Number(t) || Date.now()), tz_(), 'HH:mm'); }
 function typeName_(o) { return o.type === 'app' ? (o.app || 'Apps') : (TYPES[o.type] || 'Kedai'); }
 function itemsLine_(o) {
@@ -185,24 +198,6 @@ function writeConfig_(patch) {
   });
 }
 
-/* ---------- held orders ---------- */
-// Tertangguh: A ID, B Pesanan, C Dikemas kini, D Data (JSON)
-function readOpen_() {
-  const sh = sheet_(SH.open), n = sh.getLastRow();
-  if (n < 2) return [];
-  return sh.getRange(2, 1, n - 1, 4).getValues().map(r => {
-    try { const t = JSON.parse(r[3]); t.id = String(r[0]); return t; } catch (e) { return null; }
-  }).filter(Boolean);
-}
-function saveOpen_(t, label) {
-  if (!t || !t.id) throw err_('bad_ticket', 'Pesanan tidak lengkap.');
-  const sh = sheet_(SH.open);
-  let r = findRow_(sh, 1, String(t.id));
-  if (!r) r = Math.max(sh.getLastRow(), 1) + 1;
-  sh.getRange(r, 1, 1, 4).setNumberFormats([['@', '@', 'dd/mm/yyyy hh:mm', '@']]);
-  sh.getRange(r, 1, 1, 4).setValues([[String(t.id), String(label || ''), new Date(Number(t.upd) || Date.now()), JSON.stringify(t)]]);
-}
-
 /* ---------- sales ---------- */
 function maxNo_(date) {
   const sh = sheet_(SH.sales), n = sh.getLastRow();
@@ -210,30 +205,86 @@ function maxNo_(date) {
   const k = Math.min(n - 1, 1500), start = n - k + 1;
   return sh.getRange(start, 1, k, 3).getValues().reduce((m, r) => (dkey_(r[0]) === date ? Math.max(m, Number(r[2]) || 0) : m), 0);
 }
+// Columns D (Jenis) to R (Staf) of a Jualan row.
+function salesTail_(o) {
+  return [typeName_(o), String(o.ref || ''), itemsLine_(o),
+    num_(o.sub), num_(o.disc), num_(o.svc), num_(o.sst), num_(o.del), num_(o.rnd), num_(o.total), PAY[o.pay] || String(o.pay || ''),
+    statusName_(o.status), String(o.id), JSON.stringify(o), String(o.staff || '')];
+}
 function addOrder_(date, o) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !o || !o.id) throw err_('bad_order', 'Pesanan tidak lengkap.');
   const sh = sheet_(SH.sales);
   const dup = findRow_(sh, C_ID, String(o.id));
   if (dup) return orderFromRow_(sh.getRange(dup, 1, 1, SALES_COLS).getValues()[0]); // already saved (a retried request)
   o.no = maxNo_(date) + 1;
-  const st = o.status === 'void' ? 'Dibatalkan' : 'Dibayar';
+  if (!ST[o.status]) o.status = 'paid';
   const r = Math.max(sh.getLastRow(), 1) + 1;
+  ensureRows_(sh, r);
   sh.getRange(r, 1, 1, SALES_COLS).setNumberFormats([['dd/mm/yyyy', 'hh:mm', '0', '@', '@', '@',
     '#,##0.00', '#,##0.00', '#,##0.00', '#,##0.00', '#,##0.00', '#,##0.00', '#,##0.00', '@', '@', '@', '@', '@']]);
-  sh.getRange(r, 1, 1, SALES_COLS).setValues([[date, timeOf_(o.t), o.no, typeName_(o), String(o.ref || ''), itemsLine_(o),
-    num_(o.sub), num_(o.disc), num_(o.svc), num_(o.sst), num_(o.del), num_(o.rnd), num_(o.total), PAY[o.pay] || String(o.pay || ''),
-    st, String(o.id), JSON.stringify(o), String(o.staff || '')]]);
+  sh.getRange(r, 1, 1, SALES_COLS).setValues([[date, timeOf_(o.t), o.no].concat(salesTail_(o))]);
+  writeItemRows_(date, o);
+  return o;
+}
+function writeItemRows_(date, o) {
+  const st = statusName_(o.status);
   const items = (o.items || []).map(it => {
     const unit = (sen_(it.p) + sen_(it.mp)) / 100;
     return [date, timeOf_(o.t), o.no, String(it.n), (it.m || []).join(', '), num_(it.q), unit, Math.round(unit * num_(it.q) * 100) / 100, st, String(o.id), String(o.staff || ''), String(it.c || '')];
   });
-  if (items.length) {
-    const ish = sheet_(SH.items), ir = Math.max(ish.getLastRow(), 1) + 1;
-    const fmt = ['dd/mm/yyyy', 'hh:mm', '0', '@', '@', '0', '#,##0.00', '#,##0.00', '@', '@', '@', '@'];
-    ish.getRange(ir, 1, items.length, ITEM_COLS).setNumberFormats(items.map(() => fmt));
-    ish.getRange(ir, 1, items.length, ITEM_COLS).setValues(items);
+  if (!items.length) return;
+  const ish = sheet_(SH.items), ir = Math.max(ish.getLastRow(), 1) + 1;
+  ensureRows_(ish, ir + items.length - 1);
+  const fmt = ['dd/mm/yyyy', 'hh:mm', '0', '@', '@', '0', '#,##0.00', '#,##0.00', '@', '@', '@', '@'];
+  ish.getRange(ir, 1, items.length, ITEM_COLS).setNumberFormats(items.map(() => fmt));
+  ish.getRange(ir, 1, items.length, ITEM_COLS).setValues(items);
+}
+// Rows of the Item tab that belong to order id.
+function itemRowsOf_(id) {
+  const ish = sheet_(SH.items);
+  if (ish.getLastRow() < 2) return [];
+  return ish.getRange(2, I_ID, ish.getLastRow() - 1, 1).createTextFinder(id).matchEntireCell(true).findAll().map(c => c.getRow());
+}
+function deleteItemRows_(rows) {
+  const ish = sheet_(SH.items), list = rows.slice().sort((a, b) => b - a);
+  // Delete from the bottom up, a run of adjacent rows at a time, so the row numbers still to delete stay valid.
+  for (let i = 0; i < list.length;) {
+    let j = i;
+    while (j + 1 < list.length && list[j + 1] === list[j] - 1) j++;
+    ish.deleteRows(list[j], j - i + 1);
+    i = j + 1;
   }
-  return o;
+}
+// Saves a changed or paid "Belum bayar" order. The order keeps its date, number and time.
+// base is the "upd" stamp of the copy the counter changed: if the sheet holds a newer one, another device changed it.
+function updateOrder_(o, base) {
+  if (!o || !o.id) throw err_('bad_order', 'Pesanan tidak lengkap.');
+  const id = String(o.id), sh = sheet_(SH.sales), r = findRow_(sh, C_ID, id);
+  if (!r) throw err_('not_found', 'Pesanan tidak dijumpai dalam Google Sheet.');
+  const row = sh.getRange(r, 1, 1, SALES_COLS).getValues()[0];
+  const cur = orderFromRow_(row), date = dkey_(row[0]);
+  if (o.upd && Number(cur.upd) === Number(o.upd)) return { order: cur, date: date }; // already saved (a retried request)
+  if (cur.status === 'void') throw err_('order_void', 'Pesanan ini sudah dibatalkan.');
+  if (cur.status === 'paid') throw err_('order_paid', 'Pesanan ini sudah dibayar.');
+  if (Number(cur.upd || 0) !== Number(base || 0)) throw err_('order_changed', 'Pesanan ini telah diubah pada peranti lain.');
+  o.id = id; o.no = cur.no; o.t = cur.t;
+  o.status = o.status === 'unpaid' ? 'unpaid' : 'paid';
+  sh.getRange(r, 4, 1, SALES_COLS - 3).setValues([salesTail_(o)]);
+  // New item rows go below the old ones, then the old ones are removed. Their row numbers stay valid,
+  // and the tab is never left without data rows.
+  const old = itemRowsOf_(id);
+  writeItemRows_(date, o);
+  deleteItemRows_(old);
+  return { order: o, date: date };
+}
+// Every "Belum bayar" order, whatever its date.
+function readUnpaid_() {
+  const sh = sheet_(SH.sales), n = sh.getLastRow();
+  if (n < 2) return [];
+  return sh.getRange(2, C_STATUS, n - 1, 1).createTextFinder(ST.unpaid).matchEntireCell(true).findAll()
+    .map(c => sh.getRange(c.getRow(), 1, 1, SALES_COLS).getValues()[0])
+    .filter(r => String(r[C_ID - 1]))
+    .map(r => ({ date: dkey_(r[0]), order: orderFromRow_(r) }));
 }
 function voidOrder_(id) {
   const sh = sheet_(SH.sales), r = findRow_(sh, C_ID, id);
@@ -241,12 +292,12 @@ function voidOrder_(id) {
   const row = sh.getRange(r, 1, 1, SALES_COLS).getValues()[0];
   const o = orderFromRow_(row);
   o.status = 'void'; o.voidAt = Date.now();
-  sh.getRange(r, C_STATUS).setValue('Dibatalkan');
+  sh.getRange(r, C_STATUS).setValue(ST.void);
   sh.getRange(r, C_DATA).setValue(JSON.stringify(o));
   const ish = sheet_(SH.items);
   if (ish.getLastRow() >= 2) {
     ish.getRange(2, I_ID, ish.getLastRow() - 1, 1).createTextFinder(id).matchEntireCell(true).findAll()
-      .forEach(c => ish.getRange(c.getRow(), I_STATUS).setValue('Dibatalkan'));
+      .forEach(c => ish.getRange(c.getRow(), I_STATUS).setValue(ST.void));
   }
   return o;
 }
@@ -274,7 +325,7 @@ function orderFromRow_(r) {
   }
   o.id = String(r[C_ID - 1] || o.id);
   if (!o.staff && r[C_STAFF - 1]) o.staff = String(r[C_STAFF - 1]);
-  o.status = String(r[C_STATUS - 1]) === 'Dibatalkan' ? 'void' : 'paid';
+  o.status = statusKey_(r[C_STATUS - 1]);
   return o;
 }
 function readOrders_(from, to) {

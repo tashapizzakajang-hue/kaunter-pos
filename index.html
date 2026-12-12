@@ -155,7 +155,7 @@ main{flex:1;min-height:0;position:relative}
 .sums dd{margin:0;padding-left:12px;text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 .sums .grand{font-family:var(--f-display);font-weight:800;font-size:26px;color:var(--ink);padding-top:6px;border-top:1px solid var(--line);margin-top:4px;line-height:1.2}
 .sums dt.grand{font-size:15px;font-family:var(--f-body);font-weight:700;display:flex;align-items:flex-end;padding-bottom:4px}
-.tk-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tk-actions{display:grid;grid-template-columns:1fr;gap:8px}
 .cartbar{display:none}
 
 /* Buttons */
@@ -200,6 +200,20 @@ input[type=date]{padding:7px 10px;border:1px solid var(--line);border-radius:8px
 .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
 .pill.paid{background:var(--accent-soft);color:var(--ink)}
 .pill.void{background:var(--danger-soft);color:var(--danger)}
+.pill.unpaid{background:var(--kunyit);color:var(--kunyit-ink)}
+.nav .count{margin-left:5px;min-width:18px;height:18px;padding:0 5px;font-size:11px;vertical-align:1px}
+.unpaid-card{margin-bottom:16px}
+.unpaid-card h2{display:flex;align-items:center;gap:8px}
+.urow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line-2);cursor:pointer}
+.urow:first-of-type{border-top:0}
+.u-main{display:flex;flex-direction:column;gap:2px;min-width:0;border:0;background:none;padding:0;text-align:left;cursor:pointer;color:var(--ink);font:inherit}
+.u-title{font-weight:700;overflow-wrap:anywhere}
+.u-title .no{font-family:var(--f-mono);color:var(--accent)}
+.u-sub{font-size:13px;color:var(--ink-3);overflow-wrap:anywhere}
+.u-amt{font-family:var(--f-mono);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.urow:hover .u-title{text-decoration:underline}
+.btn.pay-sm{background:var(--kunyit);border-color:var(--kunyit);color:var(--kunyit-ink)}
+.btn.pay-sm:hover:not(:disabled){background:var(--kunyit-hover);border-color:var(--kunyit-hover)}
 .no-btn{border:0;background:none;font-family:var(--f-mono);font-weight:600;color:var(--accent);cursor:pointer;padding:0;font-size:14px}
 .empty{grid-column:1/-1;border:1px dashed var(--line);border-radius:12px;padding:30px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--ink-2);background:var(--surface)}
 .empty h3{margin:0;font-family:var(--f-display);font-size:18px;color:var(--ink)}
@@ -315,6 +329,8 @@ input[type=date]{padding:7px 10px;border:1px solid var(--line);border-radius:8px
 .methods{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .methods button{padding:12px 6px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-weight:700;cursor:pointer;color:var(--ink);font-size:14px}
 .methods button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.methods button:disabled{opacity:.45;cursor:not-allowed}
+.methods .unpaid{grid-column:1/-1;border-style:dashed}
 .cashbox{display:flex;flex-direction:column;gap:10px}
 .cashbox input{font-family:var(--f-mono);font-size:24px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);width:100%}
 .quick{display:flex;flex-wrap:wrap;gap:6px}
@@ -328,11 +344,6 @@ input[type=date]{padding:7px 10px;border:1px solid var(--line);border-radius:8px
 .receipt{margin:0;font-family:var(--f-mono);font-size:12.5px;line-height:1.45;white-space:pre;color:var(--paper-ink)}
 .change-callout{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 14px;border-radius:10px;background:var(--kunyit);color:var(--kunyit-ink);font-weight:700}
 .change-callout strong{font-family:var(--f-display);font-size:28px;font-weight:800}
-.held-list{display:flex;flex-direction:column;gap:8px}
-.held{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:10px}
-.held .meta{font-size:13px;color:var(--ink-3)}
-.held .acts{display:flex;gap:6px;grid-row:span 2}
-.held strong{font-weight:700}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:10px;font-weight:600;font-size:14px;z-index:80;transition:opacity .18s,transform .18s;max-width:calc(100% - 32px);text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .toast.err{background:var(--danger);color:var(--surface)}
@@ -425,7 +436,7 @@ input[type=date]{padding:7px 10px;border:1px solid var(--line);border-radius:8px
     <div class="brand"><span class="brand-mark">Kaunter</span><span class="brand-name" id="brand-name">Kedai Anda</span></div>
     <nav class="nav" aria-label="Bahagian">
       <a href="#jualan" id="tab-jualan">Jualan</a>
-      <a href="#pesanan" id="tab-pesanan">Pesanan</a>
+      <a href="#pesanan" id="tab-pesanan">Pesanan<span class="count" id="unpaid-count" hidden></span></a>
       <a href="#laporan" id="tab-laporan">Laporan</a>
       <a href="#menu" id="tab-menu">Menu</a>
       <a href="#tetapan" id="tab-tetapan">Tetapan</a>
@@ -448,7 +459,6 @@ input[type=date]{padding:7px 10px;border:1px solid var(--line);border-radius:8px
         <div class="tk-head">
           <button class="btn sm ghost tk-back" id="tk-back" type="button">← Menu</button>
           <div class="tk-title"><span class="eyebrow" id="tk-eyebrow">Pesanan baru</span><h2 id="tk-title">#001</h2></div>
-          <button class="btn sm ghost" id="btn-held" type="button">Tertangguh <span class="count zero" id="held-count">0</span></button>
         </div>
         <div class="tk-meta">
           <div class="seg" role="group" aria-label="Jenis pesanan">
@@ -486,7 +496,6 @@ input[type=date]{padding:7px 10px;border:1px solid var(--line);border-radius:8px
           <dl class="sums" id="tk-sums"></dl>
           <div class="tk-actions">
             <button class="btn" id="btn-clear" type="button">Kosongkan</button>
-            <button class="btn" id="btn-hold" type="button">Simpan dulu</button>
           </div>
           <button class="btn pay" id="btn-pay" type="button"><span id="pay-lbl">Bayar</span><span id="pay-amt">RM 0.00</span></button>
         </div>
@@ -506,6 +515,7 @@ input[type=date]{padding:7px 10px;border:1px solid var(--line);border-radius:8px
             <button class="btn sm" id="od-today" type="button">Hari ini</button>
           </div>
         </div>
+        <div id="od-unpaid"></div>
         <p class="sumline" id="od-sum"></p>
         <div id="od-body"></div>
       </div>
@@ -669,6 +679,9 @@ const noStr = n => '#' + String(n || 0).padStart(3, '0');
 const clone = o => JSON.parse(JSON.stringify(o));
 
 const PAY = { cash: 'Tunai', card: 'Kad', qr: 'DuitNow QR', ewallet: 'e-Wallet', app: 'Apps' };
+// Order status. The same words are written in the Status column of the sheet.
+const STATUS = { paid: 'Dibayar', unpaid: 'Belum bayar', void: 'Dibatalkan' };
+const statusOf = o => (STATUS[o.status] ? o.status : 'paid');
 const TYPES = { shop: 'Kedai', pickup: 'Pickup', app: 'Apps', dine: 'Makan sini', take: 'Bungkus' };
 const ORDER_TYPES = ['shop', 'pickup', 'app'];
 const APPS = ['Grab', 'Shopee', 'Foodpanda', 'Misi'];
@@ -743,12 +756,12 @@ const RANGES = [['today', 'Hari ini'], ['yest', 'Semalam'], ['7d', '7 hari'], ['
 
 const STAFF_KEY = 'kaunter-staf';
 const stickyStaff = () => { try { return localStorage.getItem(STAFF_KEY) || ''; } catch (e) { return ''; } };
-const newCart = () => ({ type: 'shop', app: '', staff: stickyStaff(), ref: '', lines: [], disc: { type: 'pct', v: '' }, discOpen: false, del: '', delOpen: false, openId: null, t0: null });
+const newCart = () => ({ type: 'shop', app: '', staff: stickyStaff(), ref: '', lines: [], disc: { type: 'pct', v: '' }, discOpen: false, del: '', delOpen: false, edit: null, t0: null });
 
 const S = {
   mode: 'loading', canWrite: false, canAdmin: false, store: null, downloads: null,
   cfg: { ...DEF }, menu: [], menuLoaded: false, synced: false, slow: false, connErr: null,
-  today: dkey(), day: null, dayLoaded: false, todayUnsub: null, open: [],
+  today: dkey(), day: null, dayLoaded: false, todayUnsub: null, unpaid: [],
   cart: newCart(), view: 'jualan', cat: 'Semua', q: '',
   ordDate: dkey(), ordDay: null, ordLoading: false, ordUnsub: null,
   rep: { range: 'today', from: dkey(), to: dkey(), days: null, loading: false, err: null, token: 0 },
@@ -779,13 +792,24 @@ async function apiCall(conn, action, body, timeoutMs) {
   return j;
 }
 function sheetsAdapter(conn) {
-  const st = { rev: null, date: null, today: null, config: null, menu: null, open: null };
-  const subs = { config: new Set(), menu: new Set(), open: new Set(), day: new Set() };
+  const st = { rev: null, date: null, today: null, config: null, menu: null, unpaid: null };
+  const subs = { config: new Set(), menu: new Set(), unpaid: new Set(), day: new Set() };
   const call = (a, b, t) => apiCall(conn, a, b, t);
   const emitDay = (date, doc) => subs.day.forEach(x => { if (x.date === date) x.cb(doc); });
   const setConfig = c => { st.config = c || {}; subs.config.forEach(f => f(st.config)); };
   const setMenu = m => { st.menu = m || []; subs.menu.forEach(f => f(st.menu, { fromCache: false })); };
-  const setOpen = o => { st.open = o || []; subs.open.forEach(f => f(st.open)); };
+  const setUnpaid = u => { st.unpaid = u || []; subs.unpaid.forEach(f => f(st.unpaid)); };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // The script ignores a repeated save of the same order, so one retry after a dropped connection is safe.
+  async function callRetry(action, body) {
+    try { return await call(action, body, 45000); }
+    catch (e) { if (e.code !== 'network' && e.code !== 'blocked') throw e; await sleep(1500); return call(action, body, 45000); }
+  }
+  // Show a changed order: today's orders are held here; another day is read again for whoever shows it.
+  function putOrder(date, o) {
+    if (date === st.date) { st.today = { date, orders: { ...((st.today && st.today.orders) || {}), [o.id]: o } }; emitDay(date, st.today); }
+    else if ([...subs.day].some(x => x.date === date)) call('orders', { from: date, to: date }).then(r => emitDay(date, (r.days || {})[date] || null)).catch(() => {});
+  }
   let running = null, pending = false;
   async function sync(force) {
     if (running) { pending = true; return running; }
@@ -794,10 +818,11 @@ function sheetsAdapter(conn) {
         const date = dkey();
         if (date !== st.date) { st.date = date; st.rev = null; }
         const j = await call('sync', { rev: force ? null : st.rev, date }, 30000);
+        api.ver = Number(j.ver) || 1;
         if (!j.same) {
           st.rev = j.rev;
           if (j.sheetUrl) api.sheetUrl = j.sheetUrl;
-          setConfig(j.config); setMenu(j.menu); setOpen(j.open);
+          setConfig(j.config); setMenu(j.menu); setUnpaid(j.unpaid);
           st.today = j.today || null; emitDay(st.date, st.today);
         }
         if (api.onSync) api.onSync(null);
@@ -812,7 +837,8 @@ function sheetsAdapter(conn) {
     else { st.rev = null; setTimeout(() => sync(), 50); }
   }
   const api = {
-    sheetUrl: null, onSync: null, sync,
+    // ver: what the script supports. 2 and up can keep orders as "Belum bayar".
+    sheetUrl: null, onSync: null, sync, ver: 0,
     start() {
       sync(true);
       // Edits made straight in the sheet do not change the script's revision, so re-read everything every 5 minutes
@@ -823,7 +849,7 @@ function sheetsAdapter(conn) {
     },
     onConfig(cb) { subs.config.add(cb); if (st.config) queueMicrotask(() => cb(st.config)); return () => subs.config.delete(cb); },
     onMenu(cb) { subs.menu.add(cb); if (st.menu) queueMicrotask(() => cb(st.menu, { fromCache: false })); return () => subs.menu.delete(cb); },
-    onOpen(cb) { subs.open.add(cb); if (st.open) queueMicrotask(() => cb(st.open)); return () => subs.open.delete(cb); },
+    onUnpaid(cb) { subs.unpaid.add(cb); if (st.unpaid) queueMicrotask(() => cb(st.unpaid)); return () => subs.unpaid.delete(cb); },
     onDay(date, cb) {
       const x = { date, cb }; subs.day.add(x);
       if (date === st.date && st.rev !== null) queueMicrotask(() => cb(st.today));
@@ -838,28 +864,31 @@ function sheetsAdapter(conn) {
     async saveItems(list) { const j = await call('saveItems', { items: list }); setMenu(j.menu); afterWrite(j); },
     async deleteItem(id) { const j = await call('deleteItem', { id }); setMenu(j.menu); afterWrite(j); },
     async addOrder(date, o) {
-      let j;
-      // The script ignores a repeated order id, so one retry after a dropped connection cannot record the sale twice.
-      try { j = await call('addOrder', { date, order: o }, 45000); }
-      catch (e) { if (e.code !== 'network' && e.code !== 'blocked') throw e; await new Promise(r => setTimeout(r, 1500)); j = await call('addOrder', { date, order: o }, 45000); }
+      const j = await callRetry('addOrder', { date, order: o });
       const saved = j.order || o;
-      if (date === st.date) {
-        st.today = { date, orders: { ...((st.today && st.today.orders) || {}), [saved.id]: saved } };
-        emitDay(date, st.today);
-      }
+      putOrder(date, saved);
+      if (j.unpaid) setUnpaid(j.unpaid);
       afterWrite(j);
       return saved;
+    },
+    // Changes or pays a "Belum bayar" order. base is the upd stamp of the copy that was changed.
+    async updateOrder(date, o, base) {
+      const j = await callRetry('updateOrder', { date, order: o, base });
+      const saved = j.order || o, d = j.date || date;
+      putOrder(d, saved);
+      if (j.unpaid) setUnpaid(j.unpaid);
+      afterWrite(j);
+      return { order: saved, date: d };
     },
     async patchOrder(date, id, patch) {
       if (!patch || patch.status !== 'void') return;
       const j = await call('voidOrder', { id, date });
       if (date === st.date) { st.today = { date, orders: { ...((st.today && st.today.orders) || {}), [id]: j.order } }; emitDay(date, st.today); }
       else { const r = await call('orders', { from: date, to: date }); emitDay(date, (r.days || {})[date] || null); }
+      if (j.unpaid) setUnpaid(j.unpaid);
       afterWrite(j);
     },
     async getRange(from, to) { const j = await call('orders', { from, to }, 60000); return j.days || {}; },
-    async saveOpen(t) { const j = await call('saveOpen', { ticket: t, label: ticketLabel(t) }); setOpen(j.open); afterWrite(j); },
-    async deleteOpen(id) { const j = await call('deleteOpen', { id }); setOpen(j.open); afterWrite(j); },
   };
   return api;
 }
@@ -879,6 +908,10 @@ function writeErrMsg(e) {
   if (c === 'pin_not_set') return 'PIN belum ditukar dalam skrip Google Sheets. Tukar PIN, tekan Save, kemudian Deploy versi baharu.';
   if (c === 'no_sheet') return (e.message || 'Satu tab dalam Google Sheet hilang.') + ' Jangan tukar nama tab.';
   if (c === 'not_found') return 'Pesanan ini tiada dalam Google Sheet.';
+  if (c === 'order_paid') return 'Pesanan ini sudah dibayar, mungkin pada peranti lain. Semak page Pesanan.';
+  if (c === 'order_void') return 'Pesanan ini sudah dibatalkan. Semak page Pesanan.';
+  if (c === 'order_changed') return 'Pesanan ini telah diubah pada peranti lain. Tutup, kemudian buka semula pesanan itu dari page Pesanan.';
+  if (c === 'bad_action') return 'Skrip Google Sheets perlu dikemas kini. Lihat README, bahagian “Mengemas kini skrip”.';
   if (c === 'http' || c === 'bad_reply') return 'Skrip Google Sheets tidak menjawab dengan betul. Semak URL skrip, dan pastikan ia di-deploy sebagai Web app untuk “Anyone”.';
   return 'Tidak dapat simpan' + (e && e.message ? ': ' + e.message : '') + '.';
 }
@@ -930,6 +963,9 @@ function parseMods(t) {
 const modsText = mods => (mods || []).map(m => toSen(m.p) ? `${m.n}, ${fmt(toSen(m.p))}` : m.n).join('\n');
 const nextNo = () => (S.day && S.day.orders ? Object.values(S.day.orders) : []).reduce((m, o) => Math.max(m, o.no || 0), 0) + 1;
 const ticketLabel = t => typeName(t) + (t.ref ? ' · ' + t.ref : '');
+const canUnpaid = () => !!(S.store && S.store.ver >= 2);
+// Title of the ticket while it holds a "Belum bayar" order being changed.
+const editTitle = C => noStr(C.edit.no) + (C.edit.date !== S.today ? ' · ' + shortDate(C.edit.date) : '') + (C.ref.trim() ? ' · ' + C.ref.trim() : '');
 
 /* ---------- UI utilities ---------- */
 let toastTimer = null;
@@ -950,6 +986,9 @@ function modal(build) {
   const ov = $('#overlay');
   if (ov.hidden) lastFocus = document.activeElement;
   const box = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'modal-title' });
+  // Parts left out with null or false are skipped, as in h(); the browser's own append would print "null".
+  const add = box.append.bind(box);
+  box.append = (...kids) => add(...kids.filter(k => k != null && k !== false));
   build(box, () => closeModal());
   ov.replaceChildren(box); ov.hidden = false;
   ov.onclick = e => { if (e.target === ov && !box.dataset.busy) closeModal(); };
@@ -991,7 +1030,10 @@ async function copyText(text, el) {
 const DRAFT = 'kaunter-pos-draft-v1';
 function saveDraft() { try { localStorage.setItem(DRAFT, JSON.stringify(S.cart)); } catch (e) {} }
 function loadDraft() {
-  try { const c = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (c && Array.isArray(c.lines)) return { ...newCart(), ...c }; } catch (e) {}
+  try {
+    const c = JSON.parse(localStorage.getItem(DRAFT) || 'null');
+    if (c && Array.isArray(c.lines)) { delete c.openId; return { ...newCart(), ...c }; }
+  } catch (e) {}
   return null;
 }
 
@@ -999,6 +1041,7 @@ function loadDraft() {
 function renderAll() {
   renderStatus();
   renderConn();
+  renderUnpaidCount();
   $('#brand-name').textContent = S.cfg.name || DEF.name;
   renderView();
   renderTicket();
@@ -1103,16 +1146,15 @@ function editLine(l) {
   openItemSheet(item, l);
 }
 function cartChanged(pulseId) {
-  if (!S.cart.lines.length && !S.cart.openId) S.cart.t0 = null; else if (!S.cart.t0) S.cart.t0 = Date.now();
+  if (!S.cart.lines.length && !S.cart.edit) S.cart.t0 = null; else if (!S.cart.t0) S.cart.t0 = Date.now();
   saveDraft(); renderTicket();
   if (S.view === 'jualan') renderPOS(pulseId);
 }
 
 function renderTicket() {
   const C = S.cart, c = calc(C, S.cfg, null);
-  $('#tk-eyebrow').textContent = C.openId ? 'Pesanan disimpan' : 'Pesanan baru';
-  $('#tk-title').textContent = C.openId ? ticketLabel(C) : noStr(nextNo());
-  const hc = $('#held-count'); hc.textContent = S.open.length; hc.className = 'count' + (S.open.length ? '' : ' zero');
+  $('#tk-eyebrow').textContent = C.edit ? 'Ubah pesanan belum bayar' : 'Pesanan baru';
+  $('#tk-title').textContent = C.edit ? editTitle(C) : noStr(nextNo());
   ORDER_TYPES.forEach(k => $('#type-' + k).setAttribute('aria-pressed', C.type === k ? 'true' : 'false'));
   const staffList = Array.isArray(S.cfg.staff) ? S.cfg.staff : [];
   const sel = $('#t-staff'), sig = staffList.join('|');
@@ -1177,11 +1219,9 @@ function renderTicket() {
   $('#btn-pay').disabled = !c.count || blocked || needApp || needStaff;
   $('#pay-lbl').textContent = !c.count ? 'Bayar' : needStaff ? 'Pilih staf dulu' : needApp ? 'Pilih platform dulu' : 'Bayar';
   $('#pay-amt').textContent = RM(c.gross);
-  $('#btn-hold').disabled = !c.count || blocked;
-  $('#btn-hold').textContent = C.openId ? 'Kemas kini' : 'Simpan dulu';
   const clr = $('#btn-clear');
-  if (!clr.dataset.armed) clr.textContent = C.openId ? 'Tutup' : 'Kosongkan';
-  clr.disabled = !c.count && !C.openId && !C.ref;
+  if (!clr.dataset.armed) clr.textContent = C.edit ? 'Tutup tanpa simpan' : 'Kosongkan';
+  clr.disabled = !c.count && !C.edit && !C.ref;
   $('#cb-count').textContent = c.count ? `${c.count} item · lihat pesanan` : 'Pesanan kosong';
   $('#cb-total').textContent = RM(c.gross);
 }
@@ -1231,52 +1271,40 @@ function openItemSheet(item, line) {
   });
 }
 
-/* Held tickets */
-async function holdTicket() {
-  const C = S.cart;
-  if (!C.lines.length || !guardWrite()) return;
-  const btn = $('#btn-hold'); btn.disabled = true;
-  const t = { id: C.openId || uid(), type: C.type, staff: C.staff || '', app: C.type === 'app' ? C.app || '' : '', ref: C.ref.trim().slice(0, 40), lines: clone(C.lines), disc: clone(C.disc), del: C.del || '', t: C.t0 || Date.now(), upd: Date.now() };
-  try {
-    await W(() => S.store.saveOpen(t));
-    toast('Disimpan: ' + ticketLabel(t));
-    S.cart = newCart(); cartChanged(); closeTicketPhone();
-  } catch (e) { toast(writeErrMsg(e), true); renderTicket(); }
-}
-function resumeTicket(t) {
-  S.cart = { ...newCart(), type: ORDER_TYPES.includes(t.type) ? t.type : 'shop', app: t.app || '', staff: t.staff || stickyStaff(), ref: t.ref || '', lines: clone(t.lines || []), disc: clone(t.disc || { type: 'pct', v: '' }), del: t.del || '', openId: t.id, t0: t.t || Date.now() };
-  cartChanged(); openTicketPhone();
-}
-function openHeld() {
-  modal((box, close) => {
-    box.append(mhead('Pesanan tertangguh', S.open.length ? `${S.open.length} belum bayar` : null));
-    if (!S.open.length) {
-      box.append(emptyState('Tiada pesanan tertangguh', 'Tekan “Simpan dulu” untuk tangguh bayaran, contohnya pelanggan makan dahulu dan bayar kemudian.'));
-      return;
-    }
-    const list = h('div', { class: 'held-list' });
-    S.open.forEach(t => {
-      const c = calc(t, S.cfg, null);
-      const row = h('div', { class: 'held' });
-      const resume = h('button', { class: 'btn primary sm', type: 'button', onclick: e => {
-        const go = () => { resumeTicket(t); close(); };
-        if (S.cart.lines.length && S.cart.openId !== t.id) armConfirm(e.currentTarget, 'Ganti troli?', go); else go();
-      } }, S.cart.openId === t.id ? 'Sedang dibuka' : 'Buka');
-      const del = h('button', { class: 'btn sm', type: 'button', disabled: !S.canWrite, onclick: e => armConfirm(e.currentTarget, 'Sahkan buang', async () => {
-        try {
-          await W(() => S.store.deleteOpen(t.id)); row.remove();
-          if (S.cart.openId === t.id) { S.cart.openId = null; cartChanged(); }
-          toast('Pesanan tertangguh dibuang');
-        } catch (err) { toast(writeErrMsg(err), true); }
-      }) }, 'Buang');
-      row.append(
-        h('strong', { text: ticketLabel(t) }),
-        h('div', { class: 'acts' }, del, resume),
-        h('span', { class: 'meta', text: `Sejak ${fmtTime(t.t)} · ${c.count} item · ${RM(c.gross)}` }));
-      list.append(row);
-    });
-    box.append(list);
+/* Belum bayar orders */
+// Cart lines rebuilt from a saved order's items, for an order saved without its cart.
+function linesFromItems(items) {
+  return (items || []).map((it, i) => {
+    const mi = S.menu.find(m => m.name === it.n), mods = it.m || [];
+    return {
+      key: 'x' + i + '|' + it.n, id: mi ? mi.id : '', n: it.n, c: it.c || '', note: it.note || '', q: it.q,
+      ps: toSen(it.p) + (mods.length ? 0 : toSen(it.mp)), mods: mods.map((n, j) => ({ n, ps: j === 0 ? toSen(it.mp) : 0 })),
+    };
   });
+}
+const amtStr = rm => (toSen(rm) ? (toSen(rm) / 100).toFixed(2) : '');
+// What the ticket needs to show, change or charge a saved order again.
+function cartOf(o) {
+  const k = o.cart || {};
+  return {
+    type: o.type || 'shop', app: o.app || '', ref: o.ref || '', staff: o.staff || '',
+    lines: Array.isArray(k.lines) ? clone(k.lines) : linesFromItems(o.items),
+    disc: k.disc ? clone(k.disc) : (toSen(o.disc) ? { type: 'amt', v: amtStr(o.disc) } : { type: 'pct', v: '' }),
+    del: k.del != null ? String(k.del) : amtStr(o.del),
+  };
+}
+// Opens a "Belum bayar" order in the ticket so items can be added or removed.
+function editUnpaid(o, date, btn) {
+  const show = () => { closeModal(); if (S.view !== 'jualan') location.hash = 'jualan'; openTicketPhone(); };
+  if (S.cart.edit && S.cart.edit.id === o.id) { show(); return; }
+  const go = () => {
+    const k = cartOf(o);
+    S.cart = { ...newCart(), ...k, type: ORDER_TYPES.includes(k.type) ? k.type : 'shop', staff: k.staff || stickyStaff(),
+      edit: { id: o.id, date, no: o.no, t: o.t, upd: o.upd || 0 }, t0: o.t };
+    cartChanged(); show();
+    toast('Ubah item, kemudian tekan Bayar untuk bayar atau simpan semula sebagai belum bayar.');
+  };
+  if (S.cart.lines.length) armConfirm(btn, 'Ganti troli?', go); else go();
 }
 
 /* Payment */
@@ -1285,17 +1313,28 @@ function quickAmounts(total) {
   [Math.ceil(total / 100) * 100, Math.ceil(total / 500) * 500, Math.ceil(total / 1000) * 1000, 2000, 5000, 10000].forEach(c => { if (c > total) set.add(c); });
   return [...set].sort((a, b) => a - b).slice(0, 5);
 }
-function openPay() {
-  if (!S.cart.lines.length || !guardWrite()) return;
-  if (S.cart.type === 'app' && !S.cart.app) { toast('Pilih platform: Grab, Shopee, Foodpanda atau Misi.', true); return; }
-  if ((S.cfg.staff || []).length && !(S.cfg.staff || []).includes(S.cart.staff)) { toast('Pilih staf dulu.', true); return; }
-  const keys = S.cart.type === 'app' ? ['app', 'cash', 'card', 'qr', 'ewallet'] : ['cash', 'card', 'qr', 'ewallet'];
+// Without src it charges the ticket (a new order, or a "Belum bayar" order being changed).
+// With src = { order, date } it charges a "Belum bayar" order picked in Pesanan.
+function openPay(src) {
+  const fromCart = !src;
+  if (fromCart) {
+    if (!S.cart.lines.length || !guardWrite()) return;
+    if (S.cart.type === 'app' && !S.cart.app) { toast('Pilih platform: Grab, Shopee, Foodpanda atau Misi.', true); return; }
+    if ((S.cfg.staff || []).length && !(S.cfg.staff || []).includes(S.cart.staff)) { toast('Pilih staf dulu.', true); return; }
+  } else if (!guardWrite()) return;
+  const C = fromCart ? S.cart : cartOf(src.order);
+  const editing = fromCart && !!S.cart.edit;
+  const label = fromCart ? (editing ? editTitle(S.cart) : ticketLabel(S.cart)) : `${noStr(src.order.no)} · ${ticketLabel(src.order)}`;
+  const keys = C.type === 'app' ? ['app', 'cash', 'card', 'qr', 'ewallet'] : ['cash', 'card', 'qr', 'ewallet'];
+  const unpaidOk = canUnpaid();
   let method = keys[0], busy = false;
   modal((box, close) => {
     const amt = h('div', { class: 'pay-total' });
     const amtNote = h('div', { class: 'muted small' });
     const methods = h('div', { class: 'methods', role: 'group', 'aria-label': 'Kaedah bayaran' },
-      keys.map(k => [k, PAY[k]]).map(([k, v]) => h('button', { type: 'button', 'data-m': k, onclick: () => { method = k; upd(); if (k === 'cash') tend.focus(); } }, v)));
+      keys.map(k => [k, PAY[k]]).map(([k, v]) => h('button', { type: 'button', 'data-m': k, onclick: () => { method = k; upd(); if (k === 'cash') tend.focus(); } }, v)),
+      fromCart ? h('button', { type: 'button', class: 'unpaid', 'data-m': 'unpaid', disabled: !unpaidOk, onclick: () => { method = 'unpaid'; upd(); } }, 'Belum bayar') : null);
+    const unpaidHint = fromCart && !unpaidOk ? h('p', { class: 'hint', text: S.store && S.store.ver ? 'Belum bayar perlukan skrip Google Sheets versi baharu. Lihat README, bahagian “Mengemas kini skrip”.' : 'Belum bayar boleh dipilih selepas kaunter disegerakkan.' }) : null;
     const tend = h('input', { id: 'f-tend', inputmode: 'decimal', autocomplete: 'off', placeholder: 'Kosong = wang tepat', autofocus: true, 'aria-label': 'Tunai diterima' });
     const quick = h('div', { class: 'quick' });
     const chg = h('div', { class: 'change' });
@@ -1303,9 +1342,11 @@ function openPay() {
     const err = h('p', { class: 'err', role: 'alert' });
     const confirm = h('button', { class: 'btn pay', type: 'button' });
     const upd = () => {
-      const c = calc(S.cart, S.cfg, method);
+      const unpaid = method === 'unpaid';
+      const c = calc(C, S.cfg, unpaid ? null : method);
       amt.textContent = RM(c.total);
-      amtNote.textContent = c.rnd ? `Dibundarkan ${c.rnd > 0 ? '+' : ''}${fmt(c.rnd)} daripada ${RM(c.gross)}` : `${c.count} item · ${ticketLabel(S.cart)}`;
+      amtNote.textContent = unpaid ? (editing ? 'Perubahan disimpan. Pesanan kekal belum bayar dalam Pesanan.' : 'Pesanan masuk ke Pesanan dengan status Belum bayar. Bayar kemudian dari page Pesanan.')
+        : c.rnd ? `Dibundarkan ${c.rnd > 0 ? '+' : ''}${fmt(c.rnd)} daripada ${RM(c.gross)}` : `${c.count} item · ${label}`;
       [...methods.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.m === method ? 'true' : 'false'));
       cashBox.hidden = method !== 'cash';
       quick.replaceChildren(...quickAmounts(c.total).map(v => h('button', { type: 'button', class: 'btn sm', onclick: () => { tend.value = (v / 100).toFixed(2); upd(); } }, v === c.total ? 'Wang tepat' : RM(v))));
@@ -1319,7 +1360,8 @@ function openPay() {
         else { chg.textContent = 'Baki ' + RM(t - c.total); chg.className = 'change good'; }
       }
       confirm.disabled = !ok || busy;
-      confirm.replaceChildren(h('span', { text: busy ? 'Menyimpan…' : 'Selesai bayaran' }), h('span', { text: RM(c.total) }));
+      const what = unpaid ? (editing ? 'Simpan perubahan' : 'Simpan, belum bayar') : 'Selesai bayaran';
+      confirm.replaceChildren(h('span', { text: busy ? 'Menyimpan…' : what }), h('span', { text: RM(c.total) }));
     };
     tend.addEventListener('input', upd);
     tend.addEventListener('keydown', e => { if (e.key === 'Enter' && !confirm.disabled) { e.preventDefault(); confirm.click(); } });
@@ -1327,23 +1369,26 @@ function openPay() {
       if (busy) return;
       busy = true; box.dataset.busy = '1'; err.textContent = ''; upd();
       try {
-        const res = await completePayment(method, method === 'cash' ? toSen(tend.value) : 0);
+        const tendSen = method === 'cash' ? toSen(tend.value) : 0;
+        const res = fromCart ? await completeCart(method, tendSen) : await payUnpaid(src, method, tendSen);
         delete box.dataset.busy; close();
         showReceipt(res.o, res.date, true);
-      } catch (e) { busy = false; delete box.dataset.busy; err.textContent = writeErrMsg(e); upd(); }
+      } catch (e) {
+        busy = false; delete box.dataset.busy; err.textContent = writeErrMsg(e); upd();
+        if (e && /^order_/.test(e.code || '') && S.store) S.store.sync(true);
+      }
     });
-    box.append(mhead('Bayaran'), h('div', {}, amt, amtNote), methods, cashBox, err, confirm);
+    const head = fromCart ? mhead('Bayaran') : mhead(`Bayar pesanan ${noStr(src.order.no)}`, `${fmtDate(src.date)} ${fmtTime(src.order.t)} · ${ticketLabel(src.order)}`);
+    box.append(head, h('div', {}, amt, amtNote), methods, unpaidHint, cashBox, err, confirm);
     upd();
   });
 }
-async function completePayment(method, tendSen) {
-  const C = S.cart, c = calc(C, S.cfg, method);
-  if (dkey() !== S.today) subToday();
-  const date = S.today;
-  const tend = method === 'cash' && tendSen > 0 ? tendSen : c.total;
+// The order record for the ticket C, paid with method, or kept unpaid when method is 'unpaid'.
+function buildOrder(C, method, tendSen) {
+  const unpaid = method === 'unpaid', c = calc(C, S.cfg, unpaid ? null : method);
+  const tend = unpaid ? 0 : method === 'cash' && tendSen > 0 ? tendSen : c.total;
   const o = {
-    id: uid(), no: nextNo(), t: Date.now(), type: C.type, ...(C.type === 'app' ? { app: C.app } : {}), ref: C.ref.trim().slice(0, 40),
-    staff: (S.cfg.staff || []).includes(C.staff) ? C.staff : '',
+    type: C.type, ...(C.type === 'app' ? { app: C.app } : {}), ref: String(C.ref || '').trim().slice(0, 40), staff: C.staff || '',
     items: C.lines.map(l => {
       const mi = S.menu.find(i => i.id === l.id);
       const it = { n: l.n, c: l.c || (mi ? catOf(mi) : ''), q: l.q, p: r2(l.ps), m: l.mods.map(m => m.n), mp: r2(modsSen(l)) };
@@ -1352,13 +1397,36 @@ async function completePayment(method, tendSen) {
     }),
     sub: r2(c.sub), disc: r2(c.disc), svc: r2(c.svc), sst: r2(c.sst), del: r2(c.del), rnd: r2(c.rnd), total: r2(c.total),
     svcR: Number(S.cfg.svc) || 0, sstR: Number(S.cfg.sst) || 0,
-    pay: method, tend: r2(tend), chg: r2(tend - c.total), status: 'paid',
+    pay: unpaid ? '' : method, tend: r2(tend), chg: unpaid ? 0 : r2(tend - c.total), status: unpaid ? 'unpaid' : 'paid',
+    upd: Date.now(),
   };
-  const saved = (await S.store.addOrder(date, o)) || o;
-  const openId = C.openId;
+  // An unpaid order keeps its cart, so it can be opened again with the same discount and charges.
+  if (unpaid) o.cart = { lines: clone(C.lines), disc: clone(C.disc || { type: 'pct', v: '' }), del: C.del || '' };
+  return o;
+}
+async function completeCart(method, tendSen) {
+  const C = S.cart, ed = C.edit;
+  const body = buildOrder({ ...C, staff: (S.cfg.staff || []).includes(C.staff) ? C.staff : '' }, method, tendSen);
+  let saved, date;
+  if (ed) {
+    const o = { id: ed.id, no: ed.no, t: ed.t, ...body };
+    if (o.status === 'paid') o.paidAt = o.upd;
+    ({ order: saved, date } = await S.store.updateOrder(ed.date, o, ed.upd));
+  } else {
+    if (dkey() !== S.today) subToday();
+    date = S.today;
+    saved = await S.store.addOrder(date, { id: uid(), no: nextNo(), t: Date.now(), ...body });
+  }
   S.cart = newCart(); cartChanged(); closeTicketPhone();
-  if (openId) W(() => S.store.deleteOpen(openId)).catch(() => {});
   return { o: saved, date };
+}
+async function payUnpaid(src, method, tendSen) {
+  const o0 = src.order;
+  const o = { id: o0.id, no: o0.no, t: o0.t, ...buildOrder(cartOf(o0), method, tendSen) };
+  o.paidAt = o.upd;
+  const r = await S.store.updateOrder(src.date, o, o0.upd || 0);
+  if (S.cart.edit && S.cart.edit.id === o0.id) { S.cart = newCart(); cartChanged(); }
+  return { o: r.order, date: r.date };
 }
 
 /* Receipt */
@@ -1372,7 +1440,7 @@ function wrapText(s, w) {
   return out.length ? out : [''];
 }
 const LOGO_SRC = 'logo.png';
-const APP_VERSION = '2026-11-23g';
+const APP_VERSION = '2026-12-12a';
 // Remembers a logo that failed to load, so later receipts fall back to the shop name at once.
 const logoState = { failed: false };
 (() => { const im = new Image(); im.onerror = () => { logoState.failed = true; }; im.src = LOGO_SRC; })();
@@ -1391,6 +1459,7 @@ function receiptText(o, date, opts) {
   L.push(typeName(o) + (o.ref ? (o.type === 'app' ? ', order ' : ', ') + o.ref : ''));
   if (o.staff) L.push('Staf: ' + o.staff);
   if (o.status === 'void') L.push(center('*** DIBATALKAN ***'));
+  else if (o.status === 'unpaid') L.push(center('*** BELUM BAYAR ***'));
   L.push(rule);
   for (const it of o.items || []) {
     const unit = toSen(it.p) + toSen(it.mp);
@@ -1411,8 +1480,11 @@ function receiptText(o, date, opts) {
   if (toSen(o.del)) L.push(lr('Caj delivery', fmt(toSen(o.del))));
   if (toSen(o.rnd)) L.push(lr('Pembundaran', (toSen(o.rnd) > 0 ? '+' : '') + fmt(toSen(o.rnd))));
   L.push(lr('JUMLAH', 'RM ' + fmt(toSen(o.total))));
-  L.push(lr(PAY[o.pay] || o.pay, fmt(toSen(o.tend))));
-  if (o.pay === 'cash') L.push(lr('Baki', fmt(toSen(o.chg))));
+  if (o.status !== 'unpaid' && o.pay) {
+    L.push(lr(PAY[o.pay] || o.pay, fmt(toSen(o.tend))));
+    if (o.pay === 'cash') L.push(lr('Baki', fmt(toSen(o.chg))));
+  }
+  if (o.paidAt) { const pd = dkey(new Date(o.paidAt)); L.push(lr('Dibayar', (pd !== date ? fmtDate(pd) + ' ' : '') + fmtTime(o.paidAt))); }
   L.push(rule);
   String(cfg.footer || '').split('\n').forEach(line => { if (line.trim()) wrapText(line, W_).forEach(x => L.push(center(x))); });
   return L.join('\n');
@@ -1429,18 +1501,26 @@ function showReceipt(o, date, fresh) {
     acts.append(h('button', { class: 'btn', type: 'button', onclick: () => copyText(text, pre) }, 'Salin teks'));
     if (canDownload()) acts.append(h('button', { class: 'btn', type: 'button', onclick: () => saveFile(`resit-${date}-${noStr(o.no).slice(1)}.txt`, text) }, 'Simpan .txt'));
     acts.append(h('button', { class: 'btn', type: 'button', onclick: () => printReceipt(useLogo ? withoutName : withName, useLogo, withName) }, 'Cetak'));
-    if (o.status !== 'void' && S.canWrite && S.mode !== 'nodb') {
+    const unpaid = o.status === 'unpaid', can = S.canWrite && S.mode !== 'nodb';
+    if (o.status !== 'void' && can) {
       acts.append(h('button', { class: 'btn danger', type: 'button', onclick: e => armConfirm(e.currentTarget, 'Ketik lagi untuk batal', async () => {
         try {
           await W(() => S.store.patchOrder(date, o.id, { status: 'void', voidAt: Date.now() }));
+          if (S.cart.edit && S.cart.edit.id === o.id) { S.cart = newCart(); cartChanged(); }
           toast(`Pesanan ${noStr(o.no)} dibatalkan`); close();
         } catch (err) { toast(writeErrMsg(err), true); }
       }) }, 'Batal pesanan'));
     }
+    if (unpaid && can && canUnpaid()) acts.append(h('button', { class: 'btn', type: 'button', onclick: e => editUnpaid(o, date, e.currentTarget) }, 'Ubah item'));
     acts.append(h('button', { class: 'btn primary', type: 'button', onclick: close }, fresh ? 'Pesanan baru' : 'Tutup'));
+    const payBtn = unpaid && !fresh && can && canUnpaid()
+      ? h('button', { class: 'btn pay', type: 'button', onclick: () => openPay({ order: o, date }) }, h('span', { text: 'Bayar' }), h('span', { text: RM(toSen(o.total)) }))
+      : null;
+    const sub = [`${fmtDate(date)} ${fmtTime(o.t)}`, unpaid ? 'Belum bayar' : PAY[o.pay] || o.pay, o.status === 'void' ? 'DIBATALKAN' : ''].filter(Boolean).join(' · ');
     box.append(
-      mhead(fresh ? `Pesanan ${noStr(o.no)} selesai` : `Pesanan ${noStr(o.no)}`, `${fmtDate(date)} ${fmtTime(o.t)} · ${PAY[o.pay] || o.pay}${o.status === 'void' ? ' · DIBATALKAN' : ''}`),
+      mhead(fresh ? `Pesanan ${noStr(o.no)} ${unpaid ? 'disimpan' : 'selesai'}` : `Pesanan ${noStr(o.no)}`, sub),
       fresh && o.pay === 'cash' && toSen(o.chg) > 0 ? h('div', { class: 'change-callout' }, h('span', { text: 'Beri baki' }), h('strong', { text: RM(toSen(o.chg)) })) : null,
+      payBtn,
       h('div', { class: 'paper' }, logo, pre),
       acts);
   });
@@ -1474,7 +1554,33 @@ function itemsSummary(o) {
   const parts = (o.items || []).map(it => `${it.q}× ${it.n}`);
   return parts.length > 3 ? parts.slice(0, 3).join(', ') + ` +${parts.length - 3} lagi` : parts.join(', ');
 }
+function renderUnpaidCount() {
+  const n = S.mode === 'db' ? S.unpaid.length : 0, b = $('#unpaid-count');
+  b.textContent = n; b.hidden = !n;
+  $('#tab-pesanan').title = n ? `${n} pesanan belum bayar` : '';
+}
+// Every "Belum bayar" order, whatever its date, above the day's list.
+function renderUnpaidCard() {
+  const box = $('#od-unpaid');
+  if (S.mode !== 'db' || !S.unpaid.length) { box.replaceChildren(); return; }
+  const total = S.unpaid.reduce((a, u) => a + toSen(u.order.total), 0);
+  const canPay = S.canWrite && canUnpaid();
+  const rows = S.unpaid.map(({ date, order: o }) => {
+    const open = () => showReceipt(o, date, false);
+    return h('div', { class: 'urow', onclick: open },
+      h('button', { class: 'u-main', type: 'button', 'aria-label': `Lihat pesanan ${noStr(o.no)}, ${ticketLabel(o)}`, onclick: e => { e.stopPropagation(); open(); } },
+        h('span', { class: 'u-title' }, h('span', { class: 'no', text: noStr(o.no) }), ' · ' + ticketLabel(o)),
+        h('span', { class: 'u-sub', text: `${date === S.today ? 'Hari ini' : shortDate(date)} ${fmtTime(o.t)} · ${itemsSummary(o)}` })),
+      h('span', { class: 'u-amt', text: fmt(toSen(o.total)) }),
+      canPay ? h('button', { class: 'btn sm pay-sm', type: 'button', 'aria-label': `Bayar pesanan ${noStr(o.no)}`, onclick: e => { e.stopPropagation(); openPay({ order: o, date }); } }, 'Bayar') : h('span'));
+  });
+  box.replaceChildren(h('section', { class: 'card unpaid-card', 'aria-labelledby': 'unpaid-h' },
+    h('h2', { id: 'unpaid-h' }, 'Belum bayar', h('span', { class: 'count', text: S.unpaid.length })),
+    h('p', { class: 'cap', text: `Semua tarikh · jumlah ${RM(total)}. Ketik pesanan untuk lihat, ubah item atau bayar.` }),
+    rows));
+}
 function renderOrders() {
+  renderUnpaidCard();
   $('#od-date').value = S.ordDate; $('#od-date').max = S.today;
   $('#od-next').disabled = S.ordDate >= S.today;
   const body = $('#od-body'), sum = $('#od-sum');
@@ -1483,11 +1589,13 @@ function renderOrders() {
   if (loading) { sum.textContent = ''; body.replaceChildren(h('p', { class: 'muted', text: 'Memuatkan pesanan…' })); return; }
   const doc = ordDoc();
   const os = doc && doc.orders ? Object.values(doc.orders).sort((a, b) => b.t - a.t) : [];
-  const paid = os.filter(o => o.status !== 'void');
-  const voided = os.length - paid.length;
-  sum.replaceChildren(longDate(S.ordDate) + ' · ', h('strong', { text: `${paid.length} pesanan` }), ' · ', h('strong', { text: RM(paid.reduce((a, o) => a + toSen(o.total), 0)) }), voided ? ` · ${voided} dibatalkan` : '');
+  const paid = os.filter(o => statusOf(o) === 'paid');
+  const unpaid = os.filter(o => statusOf(o) === 'unpaid');
+  const voided = os.filter(o => statusOf(o) === 'void').length;
+  sum.replaceChildren(longDate(S.ordDate) + ' · ', h('strong', { text: `${paid.length} pesanan` }), ' · ', h('strong', { text: RM(paid.reduce((a, o) => a + toSen(o.total), 0)) }),
+    unpaid.length ? ` · ${unpaid.length} belum bayar (${RM(unpaid.reduce((a, o) => a + toSen(o.total), 0))})` : '', voided ? ` · ${voided} dibatalkan` : '');
   if (!os.length) {
-    body.replaceChildren(emptyState('Tiada pesanan pada tarikh ini', S.ordDate === S.today ? 'Pesanan yang sudah dibayar hari ini akan tersenarai di sini.' : 'Pilih tarikh lain untuk melihat pesanan.'));
+    body.replaceChildren(emptyState('Tiada pesanan pada tarikh ini', S.ordDate === S.today ? 'Pesanan hari ini akan tersenarai di sini.' : 'Pilih tarikh lain untuk melihat pesanan.'));
     return;
   }
   const tbody = h('tbody', {}, os.map(o => {
@@ -1498,9 +1606,9 @@ function renderOrders() {
       h('td', { text: ticketLabel(o) }),
       h('td', { text: o.staff || '–' }),
       h('td', { class: 'items', text: itemsSummary(o) }),
-      h('td', { text: PAY[o.pay] || o.pay }),
+      h('td', { text: PAY[o.pay] || o.pay || '–' }),
       h('td', { class: 'num', text: fmt(toSen(o.total)) }),
-      h('td', {}, h('span', { class: 'pill ' + (o.status === 'void' ? 'void' : 'paid'), text: o.status === 'void' ? 'Dibatalkan' : 'Dibayar' })));
+      h('td', {}, h('span', { class: 'pill ' + statusOf(o), text: STATUS[statusOf(o)] })));
   }));
   body.replaceChildren(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' },
     h('thead', {}, h('tr', {}, ['No', 'Masa', 'Jenis', 'Staf', 'Item', 'Bayaran'].map(t => h('th', { text: t })), h('th', { class: 'num', text: 'Jumlah (RM)' }), h('th', { text: 'Status' }))),
@@ -1537,11 +1645,12 @@ function itemCat(it) {
   return m ? catOf(m) : (it.c || 'Lain-lain');
 }
 function aggregate(days) {
-  const R = { orders: 0, items: 0, sub: 0, disc: 0, svc: 0, sst: 0, del: 0, rnd: 0, total: 0, voidN: 0, voidAmt: 0, pay: {}, ch: {}, staff: {}, cats: {}, items_: new Map(), byHour: Array.from({ length: 24 }, () => ({ v: 0, n: 0 })), byDay: {} };
+  const R = { orders: 0, items: 0, sub: 0, disc: 0, svc: 0, sst: 0, del: 0, rnd: 0, total: 0, voidN: 0, voidAmt: 0, unpaidN: 0, unpaidAmt: 0, pay: {}, ch: {}, staff: {}, cats: {}, items_: new Map(), byHour: Array.from({ length: 24 }, () => ({ v: 0, n: 0 })), byDay: {} };
   for (const [date, doc] of Object.entries(days || {})) {
     for (const o of doc && doc.orders ? Object.values(doc.orders) : []) {
       const tot = toSen(o.total);
       if (o.status === 'void') { R.voidN++; R.voidAmt += tot; continue; }
+      if (o.status === 'unpaid') { R.unpaidN++; R.unpaidAmt += tot; continue; }
       R.orders++; R.sub += toSen(o.sub); R.disc += toSen(o.disc); R.svc += toSen(o.svc); R.sst += toSen(o.sst); R.del += toSen(o.del); R.rnd += toSen(o.rnd); R.total += tot;
       const p = R.pay[o.pay] = R.pay[o.pay] || { n: 0, v: 0 }; p.n++; p.v += tot;
       const ch = R.ch[typeName(o)] = R.ch[typeName(o)] || { n: 0, v: 0 }; ch.n++; ch.v += tot;
@@ -1625,8 +1734,9 @@ function renderReport() {
   const { from, to } = S.rep, single = from === to;
   const period = single ? longDate(from) : `${shortDate(from)} – ${shortDate(to)} ${to.slice(0, 4)}`;
   const R = aggregate(S.rep.days);
-  $('#rep-csv').disabled = !R.orders && !R.voidN;
-  if (!R.orders && !R.voidN) {
+  const any = R.orders || R.voidN || R.unpaidN;
+  $('#rep-csv').disabled = !any;
+  if (!any) {
     body.replaceChildren(h('p', { class: 'period', text: period }),
       emptyState('Tiada jualan dalam tempoh ini', single && from === S.today ? 'Jualan hari ini akan muncul di sini sebaik pesanan pertama dibayar.' : 'Cuba pilih tempoh lain.'));
     return;
@@ -1634,7 +1744,7 @@ function renderReport() {
   const kpi = (lbl, val, sub, cls) => h('div', { class: 'kpi' + (cls ? ' ' + cls : '') }, h('span', { class: 'lbl', text: lbl }), h('span', { class: 'val', text: val }), sub ? h('span', { class: 'sub', text: sub }) : null);
   const kpis = h('div', { class: 'kpis' },
     kpi('Jumlah kutipan', RM(R.total), period, 'hero'),
-    kpi('Pesanan', R.orders.toLocaleString('en-US'), R.voidN ? `${R.voidN} dibatalkan` : 'tiada pembatalan'),
+    kpi('Pesanan', R.orders.toLocaleString('en-US'), [R.unpaidN ? `${R.unpaidN} belum bayar` : '', R.voidN ? `${R.voidN} dibatalkan` : ''].filter(Boolean).join(' · ') || 'tiada pembatalan'),
     kpi('Purata bil', R.orders ? RM(Math.round(R.total / R.orders)) : '–', 'setiap pesanan'),
     kpi('Item terjual', R.items.toLocaleString('en-US'), `${R.items_.size} jenis item`));
 
@@ -1718,7 +1828,8 @@ function renderReport() {
     h('dl', { class: 'zrows' },
       ...z.flatMap(([a, b]) => [h('dt', { text: a }), h('dd', { text: b })]),
       h('dt', { class: 'tot', text: 'Jumlah kutipan' }), h('dd', { class: 'tot', text: fmt(R.total) }),
-      h('dt', { text: `Dibatalkan (${R.voidN})` }), h('dd', { text: fmt(R.voidAmt) })));
+      h('dt', { text: `Dibatalkan (${R.voidN})` }), h('dd', { text: fmt(R.voidAmt) }),
+      ...(R.unpaidN ? [h('dt', { text: `Belum bayar (${R.unpaidN}), tidak dikira` }), h('dd', { text: fmt(R.unpaidAmt) })] : [])));
 
   // top items
   const top = [...R.items_.values()].sort((a, b) => b.q - a.q || b.v - a.v).slice(0, 10);
@@ -1747,7 +1858,7 @@ function exportCSV() {
     Object.values(doc && doc.orders || {}).sort((a, b) => a.t - b.t).forEach(o => rows.push([
       date, fmtTime(o.t), o.no, typeName(o), o.ref || '', o.staff || '',
       (o.items || []).map(it => `${it.q}x ${it.n}${it.m && it.m.length ? ' (' + it.m.join(', ') + ')' : ''}`).join('; '),
-      o.sub, o.disc, o.svc, o.sst, o.del || 0, o.rnd, o.total, PAY[o.pay] || o.pay, o.status === 'void' ? 'Dibatalkan' : 'Dibayar']));
+      o.sub, o.disc, o.svc, o.sst, o.del || 0, o.rnd, o.total, PAY[o.pay] || o.pay || '', STATUS[statusOf(o)]]));
   });
   saveFile(`jualan_${S.rep.from}_${S.rep.to}.csv`, '﻿' + rows.map(r => r.map(esc).join(',')).join('\r\n'));
 }
@@ -1880,8 +1991,8 @@ function renderSettings() {
   const about = $('#data-about');
   const p = t => h('p', { text: t });
   about.replaceChildren(h('h2', { text: 'Di mana data disimpan' }),
-    p('Menu, tetapan, pesanan tertangguh dan jualan disimpan dalam Google Sheet anda. Setiap peranti menyemak perubahan setiap 30 saat, dan serta-merta selepas setiap simpanan.'),
-    p('Jangan tukar nama tab atau susunan lajur dalam tab Jualan, Item, Menu, Tetapan dan Tertangguh. Anda boleh ubah harga, nama item dan stok terus dalam tab Menu.'),
+    p('Menu, tetapan dan jualan (termasuk pesanan belum bayar) disimpan dalam Google Sheet anda. Setiap peranti menyemak perubahan setiap 30 saat, dan serta-merta selepas setiap simpanan.'),
+    p('Jangan tukar nama tab atau susunan lajur dalam tab Jualan, Item, Menu dan Tetapan. Anda boleh ubah harga, nama item dan stok terus dalam tab Menu.'),
     h('p', { class: 'hint', text: 'Versi kaunter: ' + APP_VERSION }));
 }
 async function saveSettings(e) {
@@ -2010,7 +2121,11 @@ function attach(store) {
     S.menu = items.filter(i => i && i.name); S.menuLoaded = true;
     renderAll();
   }, onErr);
-  store.onOpen(list => { S.open = list.sort((a, b) => (a.t || 0) - (b.t || 0)); renderTicket(); }, onErr);
+  store.onUnpaid(list => {
+    S.unpaid = list.slice().sort((a, b) => a.date.localeCompare(b.date) || (a.order.t || 0) - (b.order.t || 0));
+    renderUnpaidCount();
+    if (S.view === 'pesanan') renderUnpaidCard();
+  }, onErr);
   subToday();
   store.start();
   if (S.view === 'laporan') loadReport();
@@ -2052,7 +2167,7 @@ function wire() {
   $('#staff-new').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addStaff(); } });
   ORDER_TYPES.forEach(k => $('#type-' + k).addEventListener('click', () => { S.cart.type = k; if (k !== 'app') S.cart.app = ''; cartChanged(); }));
   document.querySelectorAll('#app-row [data-app]').forEach(b => b.addEventListener('click', () => { S.cart.app = b.dataset.app; cartChanged(); }));
-  $('#t-ref').addEventListener('input', e => { S.cart.ref = e.target.value; saveDraft(); if (S.cart.openId) $('#tk-title').textContent = ticketLabel(S.cart); });
+  $('#t-ref').addEventListener('input', e => { S.cart.ref = e.target.value; saveDraft(); if (S.cart.edit) $('#tk-title').textContent = editTitle(S.cart); });
   $('#disc-toggle').addEventListener('click', () => { S.cart.discOpen = true; renderTicket(); $('#t-disc').focus(); });
   $('#disc-pct').addEventListener('click', () => { S.cart.disc.type = 'pct'; cartChanged(); });
   $('#disc-amt').addEventListener('click', () => { S.cart.disc.type = 'amt'; cartChanged(); });
@@ -2062,12 +2177,10 @@ function wire() {
   $('#t-del').addEventListener('input', e => { S.cart.del = e.target.value.replace(/[^\d.,]/g, ''); saveDraft(); renderTicket(); });
   $('#del-x').addEventListener('click', () => { S.cart.del = ''; S.cart.delOpen = false; cartChanged(); });
   $('#btn-clear').addEventListener('click', e => {
-    if (S.cart.openId) { S.cart = newCart(); cartChanged(); closeTicketPhone(); toast('Pesanan masih disimpan dalam Tertangguh'); return; }
+    if (S.cart.edit) { S.cart = newCart(); cartChanged(); closeTicketPhone(); toast('Perubahan tidak disimpan. Pesanan masih belum bayar dalam Pesanan.'); return; }
     armConfirm(e.currentTarget, 'Ketik lagi', () => { S.cart = newCart(); cartChanged(); });
   });
-  $('#btn-hold').addEventListener('click', holdTicket);
-  $('#btn-pay').addEventListener('click', openPay);
-  $('#btn-held').addEventListener('click', openHeld);
+  $('#btn-pay').addEventListener('click', () => openPay());
   $('#cartbar').addEventListener('click', openTicketPhone);
   $('#tk-back').addEventListener('click', closeTicketPhone);
   $('#od-prev').addEventListener('click', () => setOrdDate(addDays(S.ordDate, -1)));
