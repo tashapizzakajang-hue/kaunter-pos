@@ -1440,7 +1440,7 @@ function wrapText(s, w) {
   return out.length ? out : [''];
 }
 const LOGO_SRC = 'logo.png';
-const APP_VERSION = '2026-12-12a';
+const APP_VERSION = '2026-12-12b';
 // Remembers a logo that failed to load, so later receipts fall back to the shop name at once.
 const logoState = { failed: false };
 (() => { const im = new Image(); im.onerror = () => { logoState.failed = true; }; im.src = LOGO_SRC; })();
@@ -1831,13 +1831,14 @@ function renderReport() {
       h('dt', { text: `Dibatalkan (${R.voidN})` }), h('dd', { text: fmt(R.voidAmt) }),
       ...(R.unpaidN ? [h('dt', { text: `Belum bayar (${R.unpaidN}), tidak dikira` }), h('dd', { text: fmt(R.unpaidAmt) })] : [])));
 
-  // top items
-  const top = [...R.items_.values()].sort((a, b) => b.q - a.q || b.v - a.v).slice(0, 10);
+  // every item sold
+  const sold = [...R.items_.values()].sort((a, b) => b.q - a.q || b.v - a.v || a.n.localeCompare(b.n));
   const itemsCard = h('section', { class: 'card' },
-    h('h2', { text: 'Item terlaris' }), h('p', { class: 'cap', text: 'Ikut kuantiti; jualan sebelum diskaun pesanan' }),
+    h('h2', { text: 'Item terjual' }), h('p', { class: 'cap', text: `Semua item dibayar, ${sold.length} jenis. Ikut kuantiti; RM sebelum diskaun pesanan.` }),
     h('table', { class: 'tbl' },
       h('thead', {}, h('tr', {}, h('th', { text: 'Item' }), h('th', { class: 'num', text: 'Qty' }), h('th', { class: 'num', text: 'RM' }))),
-      h('tbody', {}, top.map(m => h('tr', {}, h('td', { text: m.n }), h('td', { class: 'num', text: m.q }), h('td', { class: 'num', text: fmt(m.v) }))))));
+      h('tbody', {}, sold.map(m => h('tr', {}, h('td', { text: m.n }), h('td', { class: 'num', text: m.q }), h('td', { class: 'num', text: fmt(m.v) }))),
+        h('tr', { class: 'tot' }, h('td', { text: 'Jumlah' }), h('td', { class: 'num', text: R.items }), h('td', { class: 'num', text: fmt(sold.reduce((a, m) => a + m.v, 0)) })))));
 
   body.replaceChildren(kpis, h('div', { class: 'rep-grid' },
     h('div', { class: 'stack' }, chartCard, itemsCard),

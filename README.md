@@ -10,7 +10,7 @@ Sistem kaunter (POS) untuk kedai F&B kecil. Ia berjalan dalam pelayar pada table
 - **Bayaran:** Tunai (dengan baki dan pembundaran 5 sen), Kad, DuitNow QR, e-Wallet, Apps, atau **Belum bayar** untuk customer yang bayar kemudian.
 - **Resit:** cetak, salin teks atau simpan sebagai fail .txt.
 - **Pesanan:** sejarah ikut tarikh, senarai pesanan belum bayar, bayar kemudian, ubah item pesanan belum bayar, batal pesanan.
-- **Laporan:** kutipan ikut jam atau hari, saluran jualan, kaedah bayaran, item terlaris, ringkasan tutup kedai, eksport CSV.
+- **Laporan:** kutipan ikut jam atau hari, saluran jualan, kaedah bayaran, semua item terjual (qty dan RM), ringkasan tutup kedai, eksport CSV.
 - **Menu dan Tetapan:** tambah dan ubah item, tanda habis stok, susun kategori dan item, tema warna.
 
 ## Di mana data disimpan
