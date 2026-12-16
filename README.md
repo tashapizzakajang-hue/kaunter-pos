@@ -10,7 +10,7 @@ Sistem kaunter (POS) untuk kedai F&B kecil. Ia berjalan dalam pelayar pada table
 - **Set:** harga set (Set Solo, Duo, Family) diberi automatik bila troli ada isi set.
 - **Bayaran:** Tunai (dengan baki dan pembundaran 5 sen), Kad, DuitNow QR, e-Wallet, Apps, atau **Belum bayar** untuk customer yang bayar kemudian.
 - **Resit:** cetak, salin teks atau simpan sebagai fail .txt.
-- **Pesanan:** sejarah ikut tarikh, senarai pesanan belum bayar, bayar kemudian, ubah item pesanan belum bayar, batal pesanan.
+- **Pesanan:** sejarah ikut tarikh, senarai pesanan belum bayar, bayar kemudian, ubah item pesanan belum bayar, batal pesanan, masukkan pesanan lepas dari buku.
 - **Laporan:** kutipan ikut jam atau hari, saluran jualan, kaedah bayaran, semua item terjual (qty dan RM), ringkasan tutup kedai, eksport CSV.
 - **Menu dan Tetapan:** tambah dan ubah item, tanda habis stok, susun kategori dan item, tema warna.
 
@@ -95,6 +95,24 @@ Untuk customer yang ambil pesanan dahulu dan bayar kemudian:
 Jualan belum bayar tidak dikira dalam kutipan, laporan, kaedah bayaran atau kiraan gaji staf (semua formula dalam sheet mengira status **Dibayar** sahaja). Bila dibayar, ia dikira pada **tarikh pesanan dibuat**, bukan tarikh bayar. Contohnya pesanan 11 Dis yang dibayar 13 Dis masuk laporan 11 Dis. Staf pesanan kekal staf yang mengambil pesanan.
 
 Dalam Google Sheet, pesanan belum bayar boleh dilihat dengan menapis lajur **Status** dalam tab Jualan.
+
+## Pesanan lepas (dari buku)
+
+Untuk pesanan yang hanya ditulis dalam buku dan belum masuk kaunter, contohnya semasa internet putus:
+
+1. Di troli, tekan **+ Pesanan lepas**. Atau buka page **Pesanan**, pilih tarikh itu, dan tekan **+ Masukkan pesanan dari buku**.
+2. Jalur kuning **Pesanan lepas** muncul di atas troli. Pilih **tarikh**, sehingga 31 hari lepas. **Masa** tidak wajib, jadi isi hanya jika buku ada catat masa.
+3. Masukkan item, staf dan nama seperti biasa, kemudian tekan **Bayar** (butang menunjukkan tarikh, contohnya `Bayar · 15 Dis`). Pilih kaedah bayaran, atau **Belum bayar** jika customer belum bayar.
+4. Selepas simpan, troli kekal pada tarikh yang sama untuk pesanan seterusnya dari buku. Tekan **×** pada jalur kuning untuk kembali ke pesanan hari ini.
+
+Pesanan lepas:
+
+- dikira pada **tarikh yang dipilih** dalam laporan, Ringkasan harian dan Ikut staf, sama seperti pesanan biasa hari itu;
+- diberi nombor selepas pesanan terakhir hari itu, contohnya #015 jika hari itu sudah ada #001 hingga #014;
+- dicetak dengan baris `Dimasukkan lewat:` dan masa ia dimasukkan ke kaunter;
+- tanpa masa, disimpan pada **12:00** dalam lajur Masa di Google Sheet. Kaunter menunjukkan `–` sebagai masa, dan pesanan itu tidak dimasukkan dalam carta **Kutipan ikut jam**.
+
+Dalam Google Sheet, baris pesanan lepas ditambah di bawah sekali dalam tab Jualan dan Item, bukan di tengah-tengah hari itu. Formula mengira ikut tarikh, jadi jumlahnya tetap betul.
 
 ## Set
 

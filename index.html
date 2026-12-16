@@ -144,6 +144,14 @@ main{flex:1;min-height:0;position:relative}
 .tk-empty p{margin:0}
 .tk-foot{border-top:1px dashed var(--line);padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px}
 .tk-links{display:flex;gap:18px;flex-wrap:wrap}
+.back-band{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 16px 0;padding:8px 10px;border-radius:10px;background:var(--kunyit-soft);border:1px solid var(--kunyit)}
+.back-band[hidden]{display:none}
+.add-past{margin-left:10px;vertical-align:middle}
+.back-band .lbl{font-weight:700;color:var(--ink);margin-right:auto}
+.back-band input{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px}
+.back-band input[type=time]{width:104px}
+.back-band .hint{flex-basis:100%;margin:0;font-size:12px;color:var(--ink-2)}
+.tk-title .eyebrow.back{color:var(--kunyit-ink);background:var(--kunyit);padding:1px 6px;border-radius:5px}
 .apps{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%}
 .apps .lbl{margin-right:4px}
 .chip.sm{padding:5px 12px;font-size:13px}
@@ -465,6 +473,13 @@ input[type=date]{padding:7px 10px;border:1px solid var(--line);border-radius:8px
           <button class="btn sm ghost tk-back" id="tk-back" type="button">← Menu</button>
           <div class="tk-title"><span class="eyebrow" id="tk-eyebrow">Pesanan baru</span><h2 id="tk-title">#001</h2></div>
         </div>
+        <div class="back-band" id="back-band" role="group" aria-label="Pesanan lepas" hidden>
+          <span class="lbl">Pesanan lepas</span>
+          <input type="date" id="t-back-date" aria-label="Tarikh pesanan">
+          <input type="time" id="t-back-time" aria-label="Masa pesanan (tidak wajib)">
+          <button class="x" id="back-x" type="button" aria-label="Balik ke hari ini" title="Balik ke hari ini">×</button>
+          <p class="hint" id="back-hint"></p>
+        </div>
         <div class="tk-meta">
           <div class="seg" role="group" aria-label="Jenis pesanan">
             <button type="button" id="type-shop" aria-pressed="true">Kedai</button>
@@ -483,7 +498,7 @@ input[type=date]{padding:7px 10px;border:1px solid var(--line);border-radius:8px
         </div>
         <div class="tk-lines" id="tk-lines"></div>
         <div class="tk-foot">
-          <div class="tk-links" id="tk-links"><button class="link" id="disc-toggle" type="button">+ Diskaun</button><button class="link" id="del-toggle" type="button">+ Caj delivery</button></div>
+          <div class="tk-links" id="tk-links"><button class="link" id="disc-toggle" type="button">+ Diskaun</button><button class="link" id="del-toggle" type="button">+ Caj delivery</button><button class="link" id="back-toggle" type="button">+ Pesanan lepas</button></div>
           <div class="disc-ctl" id="disc-ctl" hidden>
             <span class="lbl">Diskaun</span>
             <div class="seg" role="group" aria-label="Jenis diskaun">
@@ -761,7 +776,7 @@ const RANGES = [['today', 'Hari ini'], ['yest', 'Semalam'], ['7d', '7 hari'], ['
 
 const STAFF_KEY = 'kaunter-staf';
 const stickyStaff = () => { try { return localStorage.getItem(STAFF_KEY) || ''; } catch (e) { return ''; } };
-const newCart = () => ({ type: 'shop', app: '', staff: stickyStaff(), ref: '', lines: [], disc: { type: 'pct', v: '' }, discOpen: false, del: '', delOpen: false, edit: null, t0: null });
+const newCart = () => ({ type: 'shop', app: '', staff: stickyStaff(), ref: '', lines: [], disc: { type: 'pct', v: '' }, discOpen: false, del: '', delOpen: false, edit: null, back: null, t0: null });
 
 const S = {
   mode: 'loading', canWrite: false, canAdmin: false, store: null, downloads: null,
@@ -1093,6 +1108,19 @@ function findSetsNow(lines, defs, none) {
 const nextNo = () => (S.day && S.day.orders ? Object.values(S.day.orders) : []).reduce((m, o) => Math.max(m, o.no || 0), 0) + 1;
 const ticketLabel = t => typeName(t) + (t.ref ? ' · ' + t.ref : '');
 const canUnpaid = () => !!(S.store && S.store.ver >= 2);
+// A past order (from the order book): its date, up to BACK_DAYS ago, and its time if the book has one.
+const BACK_DAYS = 31;
+const backMin = () => addDays(S.today || dkey(), -BACK_DAYS);
+const backOk = b => !!b && /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') && b.date <= (S.today || dkey()) && b.date >= backMin();
+// When a past order happened: the time given, or 12:00 when the book has none.
+function backT(b) {
+  const d = parseKey(b.date), m = /^(\d{1,2}):(\d{2})/.exec(b.time || '');
+  d.setHours(m ? Number(m[1]) : 12, m ? Number(m[2]) : 0, 0, 0);
+  return d.getTime();
+}
+const backTitle = b => shortDate(b.date) + (b.time ? ' · ' + b.time : '');
+// An order's time, or a dash for a past order entered without one.
+const oTime = o => (o.noTime ? '–' : fmtTime(o.t));
 // Title of the ticket while it holds a "Belum bayar" order being changed.
 const editTitle = C => noStr(C.edit.no) + (C.edit.date !== S.today ? ' · ' + shortDate(C.edit.date) : '') + (C.ref.trim() ? ' · ' + C.ref.trim() : '');
 
@@ -1161,7 +1189,11 @@ function saveDraft() { try { localStorage.setItem(DRAFT, JSON.stringify(S.cart))
 function loadDraft() {
   try {
     const c = JSON.parse(localStorage.getItem(DRAFT) || 'null');
-    if (c && Array.isArray(c.lines)) { delete c.openId; return { ...newCart(), ...c }; }
+    if (c && Array.isArray(c.lines)) {
+      delete c.openId;
+      if (c.back && !c.lines.length) c.back = null; // after a reload, an empty ticket starts on today
+      return { ...newCart(), ...c };
+    }
   } catch (e) {}
   return null;
 }
@@ -1283,8 +1315,19 @@ function cartChanged(pulseId) {
 
 function renderTicket() {
   const C = S.cart, c = calc(C, S.cfg, null);
-  $('#tk-eyebrow').textContent = C.edit ? 'Ubah pesanan belum bayar' : 'Pesanan baru';
-  $('#tk-title').textContent = C.edit ? editTitle(C) : noStr(nextNo());
+  const back = !C.edit && C.back ? C.back : null;
+  $('#tk-eyebrow').textContent = C.edit ? 'Ubah pesanan belum bayar' : back ? 'Pesanan lepas' : 'Pesanan baru';
+  $('#tk-eyebrow').classList.toggle('back', !!back);
+  $('#tk-title').textContent = C.edit ? editTitle(C) : back ? (backOk(back) ? backTitle(back) : 'Pilih tarikh') : noStr(nextNo());
+  $('#back-band').hidden = !back;
+  if (back) {
+    const di = $('#t-back-date'), ti = $('#t-back-time');
+    di.min = backMin(); di.max = S.today || dkey();
+    if (document.activeElement !== di) di.value = back.date || '';
+    if (document.activeElement !== ti) ti.value = back.time || '';
+    $('#back-hint').textContent = !backOk(back) ? `Pilih tarikh dalam ${BACK_DAYS} hari lepas.`
+      : `Disimpan pada ${longDate(back.date)}${back.time ? ', ' + back.time : ''}. Masa tidak wajib. Tekan × untuk balik ke hari ini.`;
+  }
   ORDER_TYPES.forEach(k => $('#type-' + k).setAttribute('aria-pressed', C.type === k ? 'true' : 'false'));
   const staffList = Array.isArray(S.cfg.staff) ? S.cfg.staff : [];
   const sel = $('#t-staff'), sig = staffList.join('|');
@@ -1328,7 +1371,8 @@ function renderTicket() {
   $('#disc-ctl').hidden = !showDisc;
   $('#del-toggle').hidden = showDel || !C.lines.length;
   $('#del-ctl').hidden = !showDel;
-  $('#tk-links').hidden = $('#disc-toggle').hidden && $('#del-toggle').hidden;
+  $('#back-toggle').hidden = !!C.edit || !!C.back;
+  $('#tk-links').hidden = $('#disc-toggle').hidden && $('#del-toggle').hidden && $('#back-toggle').hidden;
   const dl = $('#t-del'); if (document.activeElement !== dl) dl.value = C.del || '';
   $('#disc-pct').setAttribute('aria-pressed', C.disc.type === 'pct' ? 'true' : 'false');
   $('#disc-amt').setAttribute('aria-pressed', C.disc.type === 'amt' ? 'true' : 'false');
@@ -1348,13 +1392,14 @@ function renderTicket() {
   const blocked = S.mode === 'loading' || S.mode === 'nodb' || !S.canWrite;
   const needApp = C.type === 'app' && !C.app;
   const needStaff = staffList.length > 0 && !staffOk;
-  $('#btn-pay').disabled = !c.count || blocked || needApp || needStaff;
-  $('#pay-lbl').textContent = !c.count ? 'Bayar' : needStaff ? 'Pilih staf dulu' : needApp ? 'Pilih platform dulu' : 'Bayar';
+  const needDate = !!back && !backOk(back);
+  $('#btn-pay').disabled = !c.count || blocked || needApp || needStaff || needDate;
+  $('#pay-lbl').textContent = !c.count ? 'Bayar' : needDate ? 'Pilih tarikh dulu' : needStaff ? 'Pilih staf dulu' : needApp ? 'Pilih platform dulu' : back ? 'Bayar · ' + shortDate(back.date) : 'Bayar';
   $('#pay-amt').textContent = RM(c.gross);
   const clr = $('#btn-clear');
   if (!clr.dataset.armed) clr.textContent = C.edit ? 'Tutup tanpa simpan' : 'Kosongkan';
   clr.disabled = !c.count && !C.edit && !C.ref;
-  $('#cb-count').textContent = c.count ? `${c.count} item · lihat pesanan` : 'Pesanan kosong';
+  $('#cb-count').textContent = (back ? `Pesanan lepas ${shortDate(back.date)} · ` : '') + (c.count ? `${c.count} item · lihat pesanan` : 'Pesanan kosong');
   $('#cb-total').textContent = RM(c.gross);
 }
 const openTicketPhone = () => $('#ticket').classList.add('open');
@@ -1434,7 +1479,7 @@ function editUnpaid(o, date, btn) {
   const go = () => {
     const k = cartOf(o);
     S.cart = { ...newCart(), ...k, type: ORDER_TYPES.includes(k.type) ? k.type : 'shop', staff: k.staff || stickyStaff(),
-      edit: { id: o.id, date, no: o.no, t: o.t, upd: o.upd || 0 }, t0: o.t };
+      edit: { id: o.id, date, no: o.no, t: o.t, upd: o.upd || 0, ...pastMarks(o) }, t0: o.t };
     cartChanged(); show();
     toast('Ubah item, kemudian tekan Bayar untuk bayar atau simpan semula sebagai belum bayar.');
   };
@@ -1512,7 +1557,8 @@ function openPay(src) {
         if (e && /^order_/.test(e.code || '') && S.store) S.store.sync(true);
       }
     });
-    const head = fromCart ? mhead('Bayaran') : mhead(`Bayar pesanan ${noStr(src.order.no)}`, `${fmtDate(src.date)} ${fmtTime(src.order.t)} · ${ticketLabel(src.order)}`);
+    const pb = fromCart && !editing && C.back && backOk(C.back) ? C.back : null;
+    const head = fromCart ? mhead('Bayaran', pb ? `Pesanan lepas · ${longDate(pb.date)}${pb.time ? ', ' + pb.time : ', tiada masa'}` : undefined) : mhead(`Bayar pesanan ${noStr(src.order.no)}`, `${fmtDate(src.date)}${src.order.noTime ? '' : ' ' + fmtTime(src.order.t)} · ${ticketLabel(src.order)}`);
     box.append(head, h('div', {}, amt, amtNote), methods, unpaidHint, cashBox, err, confirm);
     upd();
   });
@@ -1561,21 +1607,30 @@ async function completeCart(method, tendSen) {
   const C = S.cart, ed = C.edit;
   const body = buildOrder({ ...C, staff: (S.cfg.staff || []).includes(C.staff) ? C.staff : '' }, method, tendSen);
   let saved, date;
+  const back = !ed && C.back && backOk(C.back) ? C.back : null;
   if (ed) {
-    const o = { id: ed.id, no: ed.no, t: ed.t, ...body };
+    const o = { id: ed.id, no: ed.no, t: ed.t, ...pastMarks(ed), ...body };
     if (o.status === 'paid') o.paidAt = o.upd;
     ({ order: saved, date } = await S.store.updateOrder(ed.date, o, ed.upd));
+  } else if (back) {
+    // A past order: saved on its own date, numbered after that day's last order by the script.
+    date = back.date;
+    saved = await S.store.addOrder(date, { id: uid(), no: 0, t: backT(back), late: Date.now(), ...(back.time ? {} : { noTime: true }), ...body });
   } else {
     if (dkey() !== S.today) subToday();
     date = S.today;
     saved = await S.store.addOrder(date, { id: uid(), no: nextNo(), t: Date.now(), ...body });
   }
-  S.cart = newCart(); cartChanged(); closeTicketPhone();
+  S.cart = newCart();
+  if (back) S.cart.back = { date: back.date, time: '' }; // the next order from the book is on the same date
+  cartChanged(); closeTicketPhone();
   return { o: saved, date };
 }
+// What marks a past order (entered later, maybe without a time), kept when it is changed or paid.
+const pastMarks = o => ({ ...(o.late ? { late: o.late } : {}), ...(o.noTime ? { noTime: true } : {}) });
 async function payUnpaid(src, method, tendSen) {
   const o0 = src.order;
-  const o = { id: o0.id, no: o0.no, t: o0.t, ...buildOrder(cartOf(o0), method, tendSen) };
+  const o = { id: o0.id, no: o0.no, t: o0.t, ...pastMarks(o0), ...buildOrder(cartOf(o0), method, tendSen) };
   o.paidAt = o.upd;
   const r = await S.store.updateOrder(src.date, o, o0.upd || 0);
   if (S.cart.edit && S.cart.edit.id === o0.id) { S.cart = newCart(); cartChanged(); }
@@ -1593,7 +1648,7 @@ function wrapText(s, w) {
   return out.length ? out : [''];
 }
 const LOGO_SRC = 'logo.png';
-const APP_VERSION = '2026-12-16';
+const APP_VERSION = '2026-12-16b';
 // Remembers a logo that failed to load, so later receipts fall back to the shop name at once.
 const logoState = { failed: false };
 (() => { const im = new Image(); im.onerror = () => { logoState.failed = true; }; im.src = LOGO_SRC; })();
@@ -1608,7 +1663,8 @@ function receiptText(o, date, opts) {
   if (cfg.phone) L.push(center('Tel: ' + cfg.phone));
   if (cfg.sstNo) L.push(center('No. SST: ' + cfg.sstNo));
   L.push(rule);
-  L.push(lr('No. ' + noStr(o.no), fmtDate(date) + ' ' + fmtTime(o.t)));
+  L.push(lr('No. ' + noStr(o.no), fmtDate(date) + (o.noTime ? '' : ' ' + fmtTime(o.t))));
+  if (o.late) L.push('Dimasukkan lewat: ' + fmtDate(dkey(new Date(o.late))) + ' ' + fmtTime(o.late));
   L.push(typeName(o) + (o.ref ? (o.type === 'app' ? ', order ' : ', ') + o.ref : ''));
   if (o.staff) L.push('Staf: ' + o.staff);
   if (o.status === 'void') L.push(center('*** DIBATALKAN ***'));
@@ -1691,7 +1747,7 @@ function showReceipt(o, date, fresh) {
     const payBtn = unpaid && !fresh && can && canUnpaid()
       ? h('button', { class: 'btn pay', type: 'button', onclick: () => openPay({ order: o, date }) }, h('span', { text: 'Bayar' }), h('span', { text: RM(toSen(o.total)) }))
       : null;
-    const sub = [`${fmtDate(date)} ${fmtTime(o.t)}`, unpaid ? 'Belum bayar' : PAY[o.pay] || o.pay, o.status === 'void' ? 'DIBATALKAN' : ''].filter(Boolean).join(' · ');
+    const sub = [`${fmtDate(date)}${o.noTime ? '' : ' ' + fmtTime(o.t)}`, o.late ? 'dimasukkan lewat' : '', unpaid ? 'Belum bayar' : PAY[o.pay] || o.pay, o.status === 'void' ? 'DIBATALKAN' : ''].filter(Boolean).join(' · ');
     box.append(
       mhead(fresh ? `Pesanan ${noStr(o.no)} ${unpaid ? 'disimpan' : 'selesai'}` : `Pesanan ${noStr(o.no)}`, sub),
       fresh && o.pay === 'cash' && toSen(o.chg) > 0 ? h('div', { class: 'change-callout' }, h('span', { text: 'Beri baki' }), h('strong', { text: RM(toSen(o.chg)) })) : null,
@@ -1745,7 +1801,7 @@ function renderUnpaidCard() {
     return h('div', { class: 'urow', onclick: open },
       h('button', { class: 'u-main', type: 'button', 'aria-label': `Lihat pesanan ${noStr(o.no)}, ${ticketLabel(o)}`, onclick: e => { e.stopPropagation(); open(); } },
         h('span', { class: 'u-title' }, h('span', { class: 'no', text: noStr(o.no) }), ' · ' + ticketLabel(o)),
-        h('span', { class: 'u-sub', text: `${date === S.today ? 'Hari ini' : shortDate(date)} ${fmtTime(o.t)} · ${itemsSummary(o)}` })),
+        h('span', { class: 'u-sub', text: `${date === S.today ? 'Hari ini' : shortDate(date)}${o.noTime ? '' : ' ' + fmtTime(o.t)} · ${itemsSummary(o)}` })),
       h('span', { class: 'u-amt', text: fmt(toSen(o.total)) }),
       canPay ? h('button', { class: 'btn sm pay-sm', type: 'button', 'aria-label': `Bayar pesanan ${noStr(o.no)}`, onclick: e => { e.stopPropagation(); openPay({ order: o, date }); } }, 'Bayar') : h('span'));
   });
@@ -1767,8 +1823,18 @@ function renderOrders() {
   const paid = os.filter(o => statusOf(o) === 'paid');
   const unpaid = os.filter(o => statusOf(o) === 'unpaid');
   const voided = os.filter(o => statusOf(o) === 'void').length;
+  const d0 = S.ordDate;
+  const addPast = d0 < S.today && d0 >= backMin() && S.canWrite ? h('button', { class: 'btn sm add-past', type: 'button', onclick: e => {
+    if (S.cart.edit) { toast('Selesaikan atau tutup pesanan belum bayar di troli dulu.', true); return; }
+    const go = () => {
+      S.cart.back = { date: d0, time: '' }; cartChanged();
+      location.hash = 'jualan'; openTicketPhone();
+      toast(`Pesanan seterusnya disimpan pada ${longDate(d0)}.`);
+    };
+    if (S.cart.lines.length && !(S.cart.back && S.cart.back.date === d0)) armConfirm(e.currentTarget, `Troli ada item. Tukar ke ${shortDate(d0)}?`, go); else go();
+  } }, '+ Masukkan pesanan dari buku') : null;
   sum.replaceChildren(longDate(S.ordDate) + ' · ', h('strong', { text: `${paid.length} pesanan` }), ' · ', h('strong', { text: RM(paid.reduce((a, o) => a + toSen(o.total), 0)) }),
-    unpaid.length ? ` · ${unpaid.length} belum bayar (${RM(unpaid.reduce((a, o) => a + toSen(o.total), 0))})` : '', voided ? ` · ${voided} dibatalkan` : '');
+    unpaid.length ? ` · ${unpaid.length} belum bayar (${RM(unpaid.reduce((a, o) => a + toSen(o.total), 0))})` : '', voided ? ` · ${voided} dibatalkan` : '', addPast);
   if (!os.length) {
     body.replaceChildren(emptyState('Tiada pesanan pada tarikh ini', S.ordDate === S.today ? 'Pesanan hari ini akan tersenarai di sini.' : 'Pilih tarikh lain untuk melihat pesanan.'));
     return;
@@ -1777,7 +1843,7 @@ function renderOrders() {
     const open = () => showReceipt(o, S.ordDate, false);
     return h('tr', { class: 'click' + (o.status === 'void' ? ' void' : ''), onclick: open },
       h('td', {}, h('button', { class: 'no-btn', type: 'button', 'aria-label': `Lihat resit ${noStr(o.no)}`, onclick: e => { e.stopPropagation(); open(); } }, noStr(o.no))),
-      h('td', { text: fmtTime(o.t) }),
+      h('td', { text: oTime(o), title: o.late ? 'Dimasukkan lewat, ' + fmtDate(dkey(new Date(o.late))) + ' ' + fmtTime(o.late) : null }),
       h('td', { text: ticketLabel(o) }),
       h('td', { text: o.staff || '–' }),
       h('td', { class: 'items', text: itemsSummary(o) }),
@@ -1820,7 +1886,7 @@ function itemCat(it) {
   return m ? catOf(m) : (it.c || 'Lain-lain');
 }
 function aggregate(days) {
-  const R = { orders: 0, items: 0, sub: 0, disc: 0, svc: 0, sst: 0, del: 0, rnd: 0, total: 0, voidN: 0, voidAmt: 0, unpaidN: 0, unpaidAmt: 0, pay: {}, ch: {}, staff: {}, cats: {}, items_: new Map(), byHour: Array.from({ length: 24 }, () => ({ v: 0, n: 0 })), byDay: {} };
+  const R = { orders: 0, items: 0, sub: 0, disc: 0, svc: 0, sst: 0, del: 0, rnd: 0, total: 0, voidN: 0, voidAmt: 0, unpaidN: 0, unpaidAmt: 0, noTimeN: 0, pay: {}, ch: {}, staff: {}, cats: {}, items_: new Map(), byHour: Array.from({ length: 24 }, () => ({ v: 0, n: 0 })), byDay: {} };
   for (const [date, doc] of Object.entries(days || {})) {
     for (const o of doc && doc.orders ? Object.values(doc.orders) : []) {
       const tot = toSen(o.total);
@@ -1838,7 +1904,7 @@ function aggregate(days) {
         sf.cats[ck] = (sf.cats[ck] || 0) + it.q; if (isPizzaCat(ck)) sf.pizza += it.q;
         const cx = R.cats[ck] = R.cats[ck] || { q: 0, v: 0 }; cx.q += it.q; cx.v += (toSen(it.p) + toSen(it.mp)) * it.q;
       }
-      const hr = R.byHour[new Date(o.t).getHours()]; hr.v += tot; hr.n++;
+      if (o.noTime) R.noTimeN++; else { const hr = R.byHour[new Date(o.t).getHours()]; hr.v += tot; hr.n++; }
       const bd = R.byDay[date] = R.byDay[date] || { v: 0, n: 0 }; bd.v += tot; bd.n++;
       for (const it of o.items || []) {
         if (it.k !== 'set') R.items += it.q;
@@ -1937,7 +2003,7 @@ function renderReport() {
   const chartHost = h('div', { class: 'chart-host' });
   const chartCard = h('section', { class: 'card' },
     h('h2', { text: single ? 'Kutipan ikut jam' : 'Kutipan ikut hari' }),
-    h('p', { class: 'cap', text: 'RM, pesanan dibayar sahaja. Halakan atau tab pada bar untuk butiran.' }),
+    h('p', { class: 'cap', text: 'RM, pesanan dibayar sahaja. Halakan atau tab pada bar untuk butiran.' + (single && R.noTimeN ? ` ${R.noTimeN} pesanan lepas tanpa masa tidak ditunjukkan dalam carta jam.` : '') }),
     chartHost);
 
   // payment
@@ -2039,7 +2105,7 @@ function exportCSV() {
   Object.keys(S.rep.days || {}).sort().forEach(date => {
     const doc = S.rep.days[date];
     Object.values(doc && doc.orders || {}).sort((a, b) => a.t - b.t).forEach(o => rows.push([
-      date, fmtTime(o.t), o.no, typeName(o), o.ref || '', o.staff || '',
+      date, o.noTime ? '' : fmtTime(o.t), o.no, typeName(o), o.ref || '', o.staff || '',
       (o.items || []).map(it => `${it.q}x ${it.n}${it.m && it.m.length ? ' (' + it.m.join(', ') + ')' : ''}`).join('; '),
       o.sub, o.disc, o.svc, o.sst, o.del || 0, o.rnd, o.total, PAY[o.pay] || o.pay || '', STATUS[statusOf(o)]]));
   });
@@ -2388,9 +2454,17 @@ function wire() {
   $('#del-x').addEventListener('click', () => { S.cart.del = ''; S.cart.delOpen = false; cartChanged(); });
   $('#btn-clear').addEventListener('click', e => {
     if (S.cart.edit) { S.cart = newCart(); cartChanged(); closeTicketPhone(); toast('Perubahan tidak disimpan. Pesanan masih belum bayar dalam Pesanan.'); return; }
-    armConfirm(e.currentTarget, 'Ketik lagi', () => { S.cart = newCart(); cartChanged(); });
+    armConfirm(e.currentTarget, 'Ketik lagi', () => { const back = S.cart.back; S.cart = newCart(); if (back) S.cart.back = { date: back.date, time: '' }; cartChanged(); });
   });
   $('#btn-pay').addEventListener('click', () => openPay());
+  $('#back-toggle').addEventListener('click', () => {
+    if (S.cart.edit) return;
+    S.cart.back = { date: addDays(S.today || dkey(), -1), time: '' }; cartChanged();
+    $('#t-back-date').focus();
+  });
+  $('#t-back-date').addEventListener('change', e => { if (S.cart.back) { S.cart.back.date = e.target.value; cartChanged(); } });
+  $('#t-back-time').addEventListener('change', e => { if (S.cart.back) { S.cart.back.time = e.target.value; cartChanged(); } });
+  $('#back-x').addEventListener('click', () => { S.cart.back = null; cartChanged(); toast('Pesanan seterusnya untuk hari ini.'); });
   $('#cartbar').addEventListener('click', openTicketPhone);
   $('#tk-back').addEventListener('click', closeTicketPhone);
   $('#od-prev').addEventListener('click', () => setOrdDate(addDays(S.ordDate, -1)));
