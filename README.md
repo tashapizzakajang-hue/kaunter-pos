@@ -7,6 +7,7 @@ Sistem kaunter (POS) untuk kedai F&B kecil. Ia berjalan dalam pelayar pada table
 ## Apa yang ada
 
 - **Jualan:** menu ikut kategori, troli, pesanan Kedai / Pickup / Apps (Grab, Shopee, Foodpanda, Misi), diskaun, caj delivery.
+- **Set:** harga set (Set Solo, Duo, Family) diberi automatik bila troli ada isi set.
 - **Bayaran:** Tunai (dengan baki dan pembundaran 5 sen), Kad, DuitNow QR, e-Wallet, Apps, atau **Belum bayar** untuk customer yang bayar kemudian.
 - **Resit:** cetak, salin teks atau simpan sebagai fail .txt.
 - **Pesanan:** sejarah ikut tarikh, senarai pesanan belum bayar, bayar kemudian, ubah item pesanan belum bayar, batal pesanan.
@@ -24,7 +25,7 @@ Semua data ada dalam Google Sheet **Jualan Kaunter POS**:
 | Ringkasan harian | Jumlah setiap hari (formula) | Jangan |
 | Item terlaris | Kedudukan item (formula) | Jangan |
 | Ikut staf | Jumlah item setiap staf ikut kategori, untuk kiraan gaji (formula) | Ya, tarikh di **B1** dan **B2** sahaja |
-| Menu | Senarai menu | Ya: nama, harga, kategori, pilihan, stok |
+| Menu | Senarai menu, termasuk set (kategori **Set**) | Ya: nama, harga, kategori, pilihan, stok |
 | Tetapan | Nama kedai, alamat, SST dan lain-lain | Ya, lajur **Nilai** sahaja |
 
 Jangan tukar nama tab atau susunan lajur. Kaunter bergantung padanya.
@@ -95,12 +96,52 @@ Jualan belum bayar tidak dikira dalam kutipan, laporan, kaedah bayaran atau kira
 
 Dalam Google Sheet, pesanan belum bayar boleh dilihat dengan menapis lajur **Status** dalam tab Jualan.
 
+## Set
+
+Set ialah baris dalam tab Menu dengan kategori **Set**. Set tidak muncul sebagai butang di skrin Jualan. Staf masuk pizza dan air seperti biasa, dan kaunter memberi harga set sendiri bila troli ada semua isi set.
+
+| Nama | Harga (RM) | Kategori | Pilihan (isi set) |
+|---|---|---|---|
+| Set Solo Classic | 16.00 | Set | `Classic Pizza; Minuman (Classic)` |
+| Set Solo Premium | 18.00 | Set | `Premium Pizza; Minuman (Classic)` |
+| Set Solo Special | 23.00 | Set | `Special Pizza; Minuman (Classic)` |
+| Set Duo | 29.00 | Set | `Spicy Chicken; Cheesy` |
+| Set Family | 50.00 | Set | `2 x Classic Pizza; Premium Pizza; Special Pizza` |
+
+Setiap isi dalam lajur **Pilihan** dipisahkan dengan `;` dan boleh ditulis sebagai:
+
+- **nama item**, contohnya `Cheesy`;
+- **kategori**, contohnya `Classic Pizza` (mana-mana pizza Classic);
+- **kategori dengan saiz dalam kurungan**, contohnya `Minuman (Classic)` (mana-mana air yang namanya berakhir dengan "(Classic)");
+- dengan **bilangan** di depan, contohnya `2 x Classic Pizza`.
+
+Set juga boleh ditambah atau diubah di kaunter: **Menu → + Tambah item**, kategori `Set`. Borang menunjukkan item yang sepadan dengan setiap baris isi, dan menolak ejaan yang tidak sepadan.
+
+Cara set diberi:
+
+- Kaunter memilih gabungan set yang paling jimat untuk customer. Contohnya 4 pizza (2 Classic, 1 Premium, 1 Special) dengan 4 air Classic menjadi 4 Set Solo (jimat RM4), bukan Set Family (jimat RM3). Jika jimat sama, kaunter pilih bilangan set yang paling sedikit.
+- Tambahan seperti Cheese dan Mayo tetap dicaj di atas harga set.
+- Troli menunjukkan setiap set dan jumlah jimatnya, contohnya `Set Solo Classic -1.00`.
+- Set diberi untuk semua jenis pesanan, termasuk Apps.
+- Untuk berhenti memberi satu set (contohnya promosi tamat), tutup suis **Aktif** set itu di page Menu, atau nyahtanda **Ada stok** dalam tab Menu.
+
+Di resit, set dicetak dengan harga set dan isinya di bawah:
+
+```
+1 x Set Solo Classic       16.00
+    Hawaii
+    + Cheese                3.00
+    Mocha (Classic)
+```
+
+Dalam tab **Item**, set ialah satu baris dengan harga set (kategori Set), diikuti isinya pada harga RM 0.00 (atau harga tambahan sahaja). Jadi setiap pizza dan air dalam set masih dikira dalam kuantiti item, **Jumlah pizza** dan **Item terlaris**, manakala hasil jualan set ada pada baris set. Lajur **Jumlah item** dalam tab Ikut staf tidak mengira baris set, supaya satu Set Solo dikira 2 item (pizza dan air), bukan 3.
+
 ## Staf dan kiraan gaji
 
 1. Tambah nama staf di kaunter: **Tetapan → Staf → Tambah**.
 2. Sebelum bayar, pilih staf di troli. Butang Bayar terkunci sehingga staf dipilih. Pilihan diingat pada peranti itu untuk pesanan seterusnya, jadi tukar bila staf lain mengambil alih.
 3. Nama staf dicetak pada resit, dan disimpan dalam lajur **Staf** di tab Jualan dan Item.
-4. Untuk gaji, buka tab **Ikut staf** dalam Google Sheet. Tukar tarikh di **B1** (dari) dan **B2** (hingga). Jadual kiri menunjukkan jumlah item, jualan dan **Jumlah pizza** setiap staf. Jumlah pizza mengira semua kategori yang namanya mengandungi "Pizza" (Classic, Premium dan Special). Jadual kanan memecahkan jumlah item ikut kategori, contohnya Special Pizza, Classic dan Premium. Hanya pesanan yang dibayar dikira.
+4. Untuk gaji, buka tab **Ikut staf** dalam Google Sheet. Tukar tarikh di **B1** (dari) dan **B2** (hingga). Jadual kiri menunjukkan jumlah item (tanpa baris set), jualan dan **Jumlah pizza** setiap staf. Jumlah pizza mengira semua kategori yang namanya mengandungi "Pizza" (Classic, Premium dan Special). Jadual kanan memecahkan jumlah item ikut kategori, contohnya Special Pizza, Classic dan Premium. Hanya pesanan yang dibayar dikira.
 
 Dalam kaunter, tab **Laporan** juga menunjukkan kad **Ikut staf** untuk tempoh yang dipilih.
 

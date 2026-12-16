@@ -152,6 +152,7 @@ main{flex:1;min-height:0;position:relative}
 .disc-ctl input{width:92px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-family:var(--f-mono);text-align:right}
 .sums{margin:0;display:grid;grid-template-columns:1fr auto;gap:3px 0;font-size:14px}
 .sums dt{color:var(--ink-2)}
+.sums .set{color:var(--accent);font-weight:600}
 .sums dd{margin:0;padding-left:12px;text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 .sums .grand{font-family:var(--f-display);font-weight:800;font-size:26px;color:var(--ink);padding-top:6px;border-top:1px solid var(--line);margin-top:4px;line-height:1.2}
 .sums dt.grand{font-size:15px;font-family:var(--f-body);font-weight:700;display:flex;align-items:flex-end;padding-bottom:4px}
@@ -301,6 +302,9 @@ input[type=date]{padding:7px 10px;border:1px solid var(--line);border-radius:8px
 .hint{font-size:12.5px;color:var(--ink-3);margin:0;font-weight:400}
 .err{color:var(--danger);font-size:13.5px;margin:0}
 .err:empty{display:none}
+.parts-prev{display:grid;gap:2px;margin:-4px 0 2px}
+.parts-prev:empty{display:none}
+.parts-prev p{margin:0}
 .form-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .about{margin-top:20px;font-size:13.5px;color:var(--ink-2);display:flex;flex-direction:column;gap:6px}
 .about p{margin:0}
@@ -370,6 +374,7 @@ input[type=date]{padding:7px 10px;border:1px solid var(--line);border-radius:8px
 .tbl tr.sub-row td{color:var(--ink-2);font-size:13px}
 .tbl tr.sub-row td:first-child{padding-left:14px}
 .tbl tr.tot td{font-weight:700;border-top:1px solid var(--line)}
+.tbl tr.grp td{padding-top:12px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
 .look-card h2{margin:0}
 .look-card p{margin:0}
 .look-card .seg{align-self:flex-start}
@@ -927,7 +932,8 @@ const modsSen = l => l.mods.reduce((a, m) => a + m.ps, 0);
 const lineSen = l => (l.ps + modsSen(l)) * l.q;
 function calc(cart, cfg, method) {
   const lines = cart.lines || [];
-  const sub = lines.reduce((a, l) => a + lineSen(l), 0);
+  const sets = findSets(lines);
+  const sub = lines.reduce((a, l) => a + lineSen(l), 0) - sets.save;
   const dv = parseFloat(String(cart.disc && cart.disc.v || '').replace(',', '.')) || 0;
   let disc = 0;
   if (dv > 0) disc = cart.disc.type === 'pct' ? Math.round(sub * Math.min(dv, 100) / 100) : Math.min(Math.round(dv * 100), sub);
@@ -937,7 +943,7 @@ function calc(cart, cfg, method) {
   const del = Math.max(0, Math.round((parseFloat(String(cart.del || '').replace(',', '.')) || 0) * 100));
   const gross = net + svc + sst + del;
   const rnd = method === 'cash' && cfg.round5 ? Math.round(gross / 5) * 5 - gross : 0;
-  return { sub, disc, dv, net, svc, sst, del, gross, rnd, total: gross + rnd, count: lines.reduce((a, l) => a + l.q, 0) };
+  return { sub, disc, dv, net, svc, sst, del, gross, rnd, total: gross + rnd, count: lines.reduce((a, l) => a + l.q, 0), sets };
 }
 
 /* ---------- menu helpers ---------- */
@@ -961,6 +967,129 @@ function parseMods(t) {
   }).filter(m => m.n && !seen.has(m.n) && seen.add(m.n)).slice(0, 20);
 }
 const modsText = mods => (mods || []).map(m => toSen(m.p) ? `${m.n}, ${fmt(toSen(m.p))}` : m.n).join('\n');
+
+/* ---------- sets ---------- */
+// A set is a menu item in category "Set". Each line of its Pilihan names one part: an item ("Cheesy"), a category
+// ("Classic Pizza"), or a category with the size in brackets ("Minuman (Classic)": drinks named "… (Classic)").
+// "2 x Classic Pizza" asks for two. The ticket applies the sets that save the customer the most, by itself.
+const isSetCat = c => String(c || '').trim().toLowerCase() === 'set';
+const isSetItem = i => isSetCat(catOf(i));
+const normName = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+function parsePart(text) {
+  const s = String(text || '').trim(), m = s.match(/^(\d{1,2})\s*[x×]?\s+(\S.*)$/i);
+  return m ? { q: Math.max(1, Number(m[1])), t: m[2].trim() } : { q: 1, t: s };
+}
+// Which items of goods (the menu without its sets) a part's text names: a test, or null when nothing fits.
+function partTest(t, goods) {
+  const k = normName(t);
+  if (!k) return null;
+  if (goods.some(i => normName(i.name) === k)) return i => normName(i.name) === k;
+  const cs = new Set(goods.map(i => normName(catOf(i))));
+  if (cs.has(k)) return i => normName(catOf(i)) === k;
+  const m = k.match(/^(.*?)\s*(\([^()]+\))$/);
+  const test = m && cs.has(m[1]) ? i => normName(catOf(i)) === m[1] && normName(i.name).endsWith(m[2]) : null;
+  return test && goods.some(test) ? test : null;
+}
+// The parts of a set (its Pilihan) that name no item or category on the menu.
+function setPartsBad(mods) {
+  const goods = S.menu.filter(i => !isSetItem(i));
+  return (mods || []).map(m => parsePart(m.n).t).filter(t => !partTest(t, goods));
+}
+let setCache = { menu: null, defs: [] };
+function setDefs() {
+  if (setCache.menu === S.menu) return setCache.defs;
+  const goods = S.menu.filter(i => !isSetItem(i));
+  const defs = S.menu.filter(i => isSetItem(i) && i.avail !== false && toSen(i.price) > 0).map(i => ({
+    id: i.id, n: i.name, c: catOf(i), ps: toSen(i.price),
+    parts: (i.mods || []).map(m => parsePart(m.n)).map(p => ({ ...p, test: partTest(p.t, goods) })),
+  })).filter(d => d.parts.length && d.parts.every(p => p.test));
+  setCache = { menu: S.menu, defs };
+  return defs;
+}
+// The sets in the ticket's lines that save the most (on a tie, the fewest sets).
+// Returns { save, groups: [{ d, q, save, at, parts: [{ l, q }] }], used: Map(line → units in sets) }; q of a part is per set.
+let findCache = { defs: null, lines: [], sig: '', res: null };
+function findSets(lines) {
+  const none = { save: 0, groups: [], used: new Map() };
+  const defs = setDefs();
+  if (!defs.length || !lines.length) return none;
+  // The ticket is drawn often; the same lines give the same sets.
+  const sig = lines.map(l => l.id + '\u0001' + l.n + '\u0001' + l.ps + '\u0001' + l.q).join('\u0002');
+  if (findCache.defs === defs && findCache.sig === sig && findCache.lines.length === lines.length && findCache.lines.every((l, i) => l === lines[i])) return findCache.res;
+  const res = findSetsNow(lines, defs, none);
+  findCache = { defs, lines: lines.slice(), sig, res };
+  return res;
+}
+function findSetsNow(lines, defs, none) {
+  // Units that fit the same parts at the same price are alike: one class.
+  const classes = [];
+  lines.forEach((l, li) => {
+    if (!(l.q > 0)) return;
+    const it = S.menu.find(i => i.id === l.id) || { name: l.n, cat: l.c };
+    if (isSetItem(it)) return;
+    const fits = [];
+    defs.forEach((d, di) => d.parts.forEach((p, pi) => { if (p.test(it)) fits.push(di + '.' + pi); }));
+    if (!fits.length) return;
+    const key = fits.join(',') + '|' + l.ps;
+    let c = classes.find(x => x.key === key);
+    if (!c) { c = { key, ps: l.ps, fits: new Set(fits), n: 0, lines: [] }; classes.push(c); }
+    c.n += l.q; c.lines.push(li);
+  });
+  if (!classes.length) return none;
+  // Every way to fill each set from the classes: which class gives each unit, what it saves.
+  const fills = [];
+  defs.forEach((d, di) => {
+    const units = d.parts.flatMap((p, pi) => Array.from({ length: p.q }, () => pi));
+    const seen = new Set();
+    (function pick(u, from, take) {
+      if (u === units.length) {
+        const use = classes.map(() => 0); take.forEach(k => { use[k]++; });
+        const sig = use.join(','), base = take.reduce((a, k) => a + classes[k].ps, 0);
+        if (!seen.has(sig) && use.every((x, k) => x <= classes[k].n) && base > d.ps) { seen.add(sig); fills.push({ di, use, take: take.slice(), save: base - d.ps }); }
+        return;
+      }
+      const pi = units[u], start = u > 0 && units[u - 1] === pi ? from : 0; // units of one part: classes in order, no repeats
+      for (let k = start; k < classes.length; k++) if (classes[k].fits.has(di + '.' + pi)) { take.push(k); pick(u + 1, k, take); take.pop(); }
+    })(0, 0, []);
+  });
+  if (!fills.length) return none;
+  const memo = new Map(); let work = 0;
+  function best(state, from) {
+    const key = from + ':' + state.join(',');
+    if (memo.has(key)) return memo.get(key);
+    let res = { save: 0, n: 0, f: -1, next: null };
+    for (let f = from; f < fills.length && work < 50000; f++) {
+      const F = fills[f];
+      if (!F.use.every((x, k) => x <= state[k])) continue;
+      work++;
+      const next = state.map((s, k) => s - F.use[k]), r = best(next, f);
+      const save = r.save + F.save, n = r.n + 1;
+      if (save > res.save || (save === res.save && n < res.n)) res = { save, n, f, next };
+    }
+    memo.set(key, res);
+    return res;
+  }
+  let state = classes.map(c => c.n), from = 0;
+  const chosen = [];
+  for (let r = best(state, from); r.f >= 0; ) { chosen.push(fills[r.f]); state = r.next; from = r.f; r = best(state, from); }
+  if (!chosen.length) return none;
+  // Hand out real units, line by line in ticket order, then merge sets made of the same lines.
+  const left = lines.map(l => l.q), used = new Map(), groups = new Map();
+  const takeUnit = k => { const li = classes[k].lines.find(x => left[x] > 0); left[li]--; return li; };
+  for (const F of chosen) {
+    const d = defs[F.di], per = new Map();
+    let u = 0;
+    d.parts.forEach((p, pi) => { for (let j = 0; j < p.q; j++, u++) { const li = takeUnit(F.take[u]); per.set(li, (per.get(li) || 0) + 1); } });
+    const parts = [...per].map(([li, q]) => ({ li, q }));
+    const key = F.di + '|' + parts.map(p => p.li + 'x' + p.q).join(',');
+    const g = groups.get(key) || { d, q: 0, save: 0, at: Math.min(...parts.map(p => p.li)), parts };
+    g.q++; g.save += F.save; groups.set(key, g);
+    parts.forEach(p => { const l = lines[p.li]; used.set(l, (used.get(l) || 0) + p.q); });
+  }
+  const list = [...groups.values()].sort((a, b) => a.at - b.at)
+    .map(g => ({ ...g, parts: g.parts.map(p => ({ l: lines[p.li], q: p.q })) }));
+  return { save: chosen.reduce((a, F) => a + F.save, 0), groups: list, used };
+}
 const nextNo = () => (S.day && S.day.orders ? Object.values(S.day.orders) : []).reduce((m, o) => Math.max(m, o.no || 0), 0) + 1;
 const ticketLabel = t => typeName(t) + (t.ref ? ' · ' + t.ref : '');
 const canUnpaid = () => !!(S.store && S.store.ver >= 2);
@@ -1083,7 +1212,8 @@ function renderPOS(pulseId) {
   else if (S.mode === 'db' && S.connErr) { n.hidden = false; n.textContent = writeErrMsg({ code: S.connErr, message: S.connErrMsg }) + (S.connErr === 'network' ? ' Jualan tidak dapat disimpan sehingga sambungan pulih.' : ''); }
   else n.hidden = true;
 
-  const cs = ['Semua', ...cats()];
+  // Sets are not sold from a button: the ticket finds them.
+  const cs = ['Semua', ...cats().filter(c => !isSetCat(c))];
   if (!cs.includes(S.cat)) S.cat = 'Semua';
   $('#cat-chips').replaceChildren(...(S.menu.length ? cs : []).map(c => h('button', {
     class: 'chip', type: 'button', 'aria-pressed': c === S.cat ? 'true' : 'false',
@@ -1102,7 +1232,7 @@ function renderPOS(pulseId) {
     return;
   }
   const q = S.q.trim().toLowerCase();
-  const items = sortedMenu().filter(i => (S.cat === 'Semua' || catOf(i) === S.cat) && (!q || String(i.name).toLowerCase().includes(q)));
+  const items = sortedMenu().filter(i => !isSetItem(i) && (S.cat === 'Semua' || catOf(i) === S.cat) && (!q || String(i.name).toLowerCase().includes(q)));
   if (!items.length) { g.replaceChildren(h('p', { class: 'muted', style: 'grid-column:1/-1', text: `Tiada item sepadan dengan “${S.q}”.` })); return; }
   const qty = {}; S.cart.lines.forEach(l => { qty[l.id] = (qty[l.id] || 0) + l.q; });
   const focusedId = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.id : null;
@@ -1204,13 +1334,15 @@ function renderTicket() {
   $('#disc-amt').setAttribute('aria-pressed', C.disc.type === 'amt' ? 'true' : 'false');
   const di = $('#t-disc'); if (document.activeElement !== di) di.value = C.disc.v;
 
-  const rows = [['Jumlah kecil', fmt(c.sub)]];
+  // Sets found in the ticket: what each saves, then the subtotal at set prices.
+  const rows = c.sets.groups.map(g => [(g.q > 1 ? g.q + ' × ' : '') + g.d.n, '-' + fmt(g.save), 'set']);
+  rows.push(['Jumlah kecil', fmt(c.sub)]);
   if (c.disc) rows.push([C.disc.type === 'pct' ? `Diskaun ${Math.min(c.dv, 100)}%` : 'Diskaun', '-' + fmt(c.disc)]);
   if (Number(S.cfg.svc) > 0) rows.push([`Caj perkhidmatan ${S.cfg.svc}%`, fmt(c.svc)]);
   if (Number(S.cfg.sst) > 0) rows.push([`SST ${S.cfg.sst}%`, fmt(c.sst)]);
   if (c.del) rows.push(['Caj delivery', fmt(c.del)]);
   $('#tk-sums').replaceChildren(
-    ...rows.flatMap(([a, b]) => [h('dt', { text: a }), h('dd', { text: b })]),
+    ...rows.flatMap(([a, b, k]) => [h('dt', { class: k || null, text: a }), h('dd', { class: k || null, text: b })]),
     h('dt', { class: 'grand', text: 'Jumlah' }), h('dd', { class: 'grand', text: RM(c.gross) }));
 
   const blocked = S.mode === 'loading' || S.mode === 'nodb' || !S.canWrite;
@@ -1275,12 +1407,14 @@ function openItemSheet(item, line) {
 // Cart lines rebuilt from a saved order's items, for an order saved without its cart.
 function linesFromItems(items) {
   return (items || []).map((it, i) => {
+    if (it.k === 'set') return null;
     const mi = S.menu.find(m => m.name === it.n), mods = it.m || [];
+    const ps = it.k === 'part' ? (mi ? toSen(mi.price) : 0) : toSen(it.p) + (mods.length ? 0 : toSen(it.mp));
     return {
-      key: 'x' + i + '|' + it.n, id: mi ? mi.id : '', n: it.n, c: it.c || '', note: it.note || '', q: it.q,
-      ps: toSen(it.p) + (mods.length ? 0 : toSen(it.mp)), mods: mods.map((n, j) => ({ n, ps: j === 0 ? toSen(it.mp) : 0 })),
+      key: 'x' + i + '|' + it.n, id: mi ? mi.id : '', n: it.n, c: it.c || '', note: it.note || '', q: it.q, ps,
+      mods: mods.map((n, j) => ({ n, ps: Array.isArray(it.mq) ? toSen(it.mq[j]) : j === 0 ? toSen(it.mp) : 0 })),
     };
-  });
+  }).filter(Boolean);
 }
 const amtStr = rm => (toSen(rm) ? (toSen(rm) / 100).toFixed(2) : '');
 // What the ticket needs to show, change or charge a saved order again.
@@ -1383,18 +1517,37 @@ function openPay(src) {
     upd();
   });
 }
+// The order's items. A set is a row at the set price (k 'set') followed by its parts (k 'part'): each part at
+// RM 0 plus its own extras, so the Item tab still counts every pizza and drink. Units outside sets follow their line.
+function orderItems(lines, sets) {
+  const itemOf = (l, q) => {
+    const mi = S.menu.find(i => i.id === l.id);
+    const it = { n: l.n, c: l.c || (mi ? catOf(mi) : ''), q, p: r2(l.ps), m: l.mods.map(m => m.n), mp: r2(modsSen(l)) };
+    if (l.note) it.note = l.note;
+    return it;
+  };
+  const out = [];
+  lines.forEach((l, li) => {
+    sets.groups.filter(g => g.at === li).forEach(g => {
+      out.push({ n: g.d.n, c: g.d.c, q: g.q, p: r2(g.d.ps), m: [], mp: 0, k: 'set' });
+      g.parts.forEach(pt => {
+        const it = { ...itemOf(pt.l, pt.q * g.q), p: 0, k: 'part' };
+        if (pt.l.mods.some(m => m.ps)) it.mq = pt.l.mods.map(m => r2(m.ps));
+        out.push(it);
+      });
+    });
+    const q = l.q - (sets.used.get(l) || 0);
+    if (q > 0) out.push(itemOf(l, q));
+  });
+  return out;
+}
 // The order record for the ticket C, paid with method, or kept unpaid when method is 'unpaid'.
 function buildOrder(C, method, tendSen) {
   const unpaid = method === 'unpaid', c = calc(C, S.cfg, unpaid ? null : method);
   const tend = unpaid ? 0 : method === 'cash' && tendSen > 0 ? tendSen : c.total;
   const o = {
     type: C.type, ...(C.type === 'app' ? { app: C.app } : {}), ref: String(C.ref || '').trim().slice(0, 40), staff: C.staff || '',
-    items: C.lines.map(l => {
-      const mi = S.menu.find(i => i.id === l.id);
-      const it = { n: l.n, c: l.c || (mi ? catOf(mi) : ''), q: l.q, p: r2(l.ps), m: l.mods.map(m => m.n), mp: r2(modsSen(l)) };
-      if (l.note) it.note = l.note;
-      return it;
-    }),
+    items: orderItems(C.lines, c.sets),
     sub: r2(c.sub), disc: r2(c.disc), svc: r2(c.svc), sst: r2(c.sst), del: r2(c.del), rnd: r2(c.rnd), total: r2(c.total),
     svcR: Number(S.cfg.svc) || 0, sstR: Number(S.cfg.sst) || 0,
     pay: unpaid ? '' : method, tend: r2(tend), chg: unpaid ? 0 : r2(tend - c.total), status: unpaid ? 'unpaid' : 'paid',
@@ -1440,7 +1593,7 @@ function wrapText(s, w) {
   return out.length ? out : [''];
 }
 const LOGO_SRC = 'logo.png';
-const APP_VERSION = '2026-12-12b';
+const APP_VERSION = '2026-12-16';
 // Remembers a logo that failed to load, so later receipts fall back to the shop name at once.
 const logoState = { failed: false };
 (() => { const im = new Image(); im.onerror = () => { logoState.failed = true; }; im.src = LOGO_SRC; })();
@@ -1461,7 +1614,29 @@ function receiptText(o, date, opts) {
   if (o.status === 'void') L.push(center('*** DIBATALKAN ***'));
   else if (o.status === 'unpaid') L.push(center('*** BELUM BAYAR ***'));
   L.push(rule);
-  for (const it of o.items || []) {
+  const items = o.items || [];
+  items.forEach((it, i) => {
+    if (it.k === 'part') return; // printed under its set
+    if (it.k === 'set') {
+      // 1 x Set Solo Classic   16.00, then the set's parts indented, with any paid extras on their own lines.
+      const pre = `${it.q} x `, ind = ' '.repeat(pre.length), amt = fmt(toSen(it.p) * it.q);
+      const nameLines = wrapText(it.n, W_ - amt.length - 1 - pre.length);
+      L.push(lr(pre + nameLines[0], amt));
+      nameLines.slice(1).forEach(x => L.push(ind + x));
+      for (let j = i + 1; j < items.length && items[j].k === 'part'; j++) {
+        const pt = items[j], per = it.q > 0 ? pt.q / it.q : pt.q;
+        wrapText((per > 1 ? per + ' x ' : '') + pt.n, W_ - pre.length).forEach(x => L.push(ind + x));
+        const ms = pt.m || [];
+        ms.forEach((m, k) => {
+          const ps = Array.isArray(pt.mq) ? toSen(pt.mq[k]) * pt.q : (k === ms.length - 1 ? toSen(pt.mp) * pt.q : 0);
+          if (ps) L.push(lr(ind + '+ ' + m, fmt(ps)));
+          else wrapText('+ ' + m, W_ - pre.length).forEach(x => L.push(ind + x));
+        });
+        if (pt.note) wrapText('Nota: ' + pt.note, W_ - pre.length).forEach(x => L.push(ind + x));
+      }
+      if (it.q > 1) L.push(ind + '@ ' + fmt(toSen(it.p)));
+      return;
+    }
     const unit = toSen(it.p) + toSen(it.mp);
     const amt = fmt(unit * it.q);
     const pre = `${it.q} x `, ind = ' '.repeat(pre.length);
@@ -1471,7 +1646,7 @@ function receiptText(o, date, opts) {
     (it.m || []).forEach(m => wrapText('+ ' + m, W_ - pre.length).forEach(x => L.push(ind + x)));
     if (it.note) wrapText('Nota: ' + it.note, W_ - pre.length).forEach(x => L.push(ind + x));
     if (it.q > 1) L.push(ind + '@ ' + fmt(unit));
-  }
+  });
   L.push(rule);
   L.push(lr('Jumlah kecil', fmt(toSen(o.sub))));
   if (toSen(o.disc)) L.push(lr('Diskaun', '-' + fmt(toSen(o.disc))));
@@ -1551,7 +1726,7 @@ function setOrdDate(d) {
   renderOrders();
 }
 function itemsSummary(o) {
-  const parts = (o.items || []).map(it => `${it.q}× ${it.n}`);
+  const parts = (o.items || []).filter(it => it.k !== 'part').map(it => `${it.q}× ${it.n}`);
   return parts.length > 3 ? parts.slice(0, 3).join(', ') + ` +${parts.length - 3} lagi` : parts.join(', ');
 }
 function renderUnpaidCount() {
@@ -1656,16 +1831,18 @@ function aggregate(days) {
       const ch = R.ch[typeName(o)] = R.ch[typeName(o)] || { n: 0, v: 0 }; ch.n++; ch.v += tot;
       const sk = o.staff || 'Tiada nama';
       const sf = R.staff[sk] = R.staff[sk] || { n: 0, q: 0, pizza: 0, v: 0, cats: {} }; sf.n++; sf.v += tot;
+      // A set row counts sets and carries the set price; its pizzas and drinks are counted on their own rows.
       for (const it of o.items || []) {
         const ck = itemCat(it);
-        sf.q += it.q; sf.cats[ck] = (sf.cats[ck] || 0) + it.q; if (isPizzaCat(ck)) sf.pizza += it.q;
+        if (it.k !== 'set') sf.q += it.q;
+        sf.cats[ck] = (sf.cats[ck] || 0) + it.q; if (isPizzaCat(ck)) sf.pizza += it.q;
         const cx = R.cats[ck] = R.cats[ck] || { q: 0, v: 0 }; cx.q += it.q; cx.v += (toSen(it.p) + toSen(it.mp)) * it.q;
       }
       const hr = R.byHour[new Date(o.t).getHours()]; hr.v += tot; hr.n++;
       const bd = R.byDay[date] = R.byDay[date] || { v: 0, n: 0 }; bd.v += tot; bd.n++;
       for (const it of o.items || []) {
-        R.items += it.q;
-        const m = R.items_.get(it.n) || { n: it.n, q: 0, v: 0 };
+        if (it.k !== 'set') R.items += it.q;
+        const m = R.items_.get(it.n) || { n: it.n, q: 0, v: 0, set: it.k === 'set' };
         m.q += it.q; m.v += (toSen(it.p) + toSen(it.mp)) * it.q; R.items_.set(it.n, m);
       }
     }
@@ -1782,7 +1959,8 @@ function renderReport() {
     }))));
   const catKeys = Object.keys(R.cats);
   const pizzaCats = catKeys.filter(isPizzaCat).sort((a, b) => R.cats[b].q - R.cats[a].q);
-  const otherCats = catKeys.filter(c => !isPizzaCat(c)).sort((a, b) => (b === 'Minuman') - (a === 'Minuman') || R.cats[b].q - R.cats[a].q);
+  const otherCats = catKeys.filter(c => !isPizzaCat(c)).sort((a, b) => (b === 'Minuman') - (a === 'Minuman') || isSetCat(a) - isSetCat(b) || R.cats[b].q - R.cats[a].q);
+  const anySet = catKeys.some(isSetCat), setNote = anySet ? ' Pizza dan air dalam set dikira dalam kuantiti; harga set dikira pada baris Set.' : '';
   const sumOf = list => list.reduce((t, c) => ({ q: t.q + R.cats[c].q, v: t.v + R.cats[c].v }), { q: 0, v: 0 });
   const pz = sumOf(pizzaCats), drinks = R.cats['Minuman'] || { q: 0, v: 0 };
   const tile = (lbl, x, sub) => h('div', { class: 'type-tile' }, h('span', { class: 'lbl', text: lbl }), h('span', { class: 'val', text: x.q }), h('span', { class: 'sub', text: sub || RM(x.v) }));
@@ -1792,9 +1970,9 @@ function renderReport() {
     pizzaCats.forEach(c => typeRows.push(h('tr', { class: 'sub-row' }, h('td', { text: c }), h('td', { class: 'num', text: R.cats[c].q }), h('td', { class: 'num', text: fmt(R.cats[c].v) }))));
   }
   otherCats.forEach(c => typeRows.push(h('tr', {}, h('td', { text: c }), h('td', { class: 'num', text: R.cats[c].q }), h('td', { class: 'num', text: fmt(R.cats[c].v) }))));
-  typeRows.push(h('tr', { class: 'tot' }, h('td', { text: 'Jumlah item' }), h('td', { class: 'num', text: R.items }), h('td', { class: 'num', text: fmt(sumOf(catKeys).v) })));
+  typeRows.push(h('tr', { class: 'tot' }, h('td', { text: anySet ? 'Jumlah item (tanpa set)' : 'Jumlah item' }), h('td', { class: 'num', text: R.items }), h('td', { class: 'num', text: fmt(sumOf(catKeys).v) })));
   const typeCard = catKeys.length ? h('section', { class: 'card' },
-    h('h2', { text: 'Pizza dan minuman' }), h('p', { class: 'cap', text: 'Item terjual ikut jenis. RM sebelum diskaun pesanan.' }),
+    h('h2', { text: 'Pizza dan minuman' }), h('p', { class: 'cap', text: 'Item terjual ikut jenis. RM sebelum diskaun pesanan.' + setNote }),
     h('div', { class: 'type-tiles' },
       tile('Pizza', pz),
       tile('Minuman', drinks)),
@@ -1832,13 +2010,17 @@ function renderReport() {
       ...(R.unpaidN ? [h('dt', { text: `Belum bayar (${R.unpaidN}), tidak dikira` }), h('dd', { text: fmt(R.unpaidAmt) })] : [])));
 
   // every item sold
-  const sold = [...R.items_.values()].sort((a, b) => b.q - a.q || b.v - a.v || a.n.localeCompare(b.n));
+  const byQty = (a, b) => b.q - a.q || b.v - a.v || a.n.localeCompare(b.n);
+  const sold = [...R.items_.values()].filter(m => !m.set).sort(byQty), setsSold = [...R.items_.values()].filter(m => m.set).sort(byQty);
+  const soldRow = m => h('tr', {}, h('td', { text: m.n }), h('td', { class: 'num', text: m.q }), h('td', { class: 'num', text: fmt(m.v) }));
   const itemsCard = h('section', { class: 'card' },
-    h('h2', { text: 'Item terjual' }), h('p', { class: 'cap', text: `Semua item dibayar, ${sold.length} jenis. Ikut kuantiti; RM sebelum diskaun pesanan.` }),
+    h('h2', { text: 'Item terjual' }), h('p', { class: 'cap', text: `Semua item dibayar, ${sold.length} jenis. Ikut kuantiti; RM sebelum diskaun pesanan.` + (setsSold.length ? ' Pizza dan air dalam set dikira dalam kuantiti; harga set dikira pada baris set di bawah.' : '') }),
     h('table', { class: 'tbl' },
       h('thead', {}, h('tr', {}, h('th', { text: 'Item' }), h('th', { class: 'num', text: 'Qty' }), h('th', { class: 'num', text: 'RM' }))),
-      h('tbody', {}, sold.map(m => h('tr', {}, h('td', { text: m.n }), h('td', { class: 'num', text: m.q }), h('td', { class: 'num', text: fmt(m.v) }))),
-        h('tr', { class: 'tot' }, h('td', { text: 'Jumlah' }), h('td', { class: 'num', text: R.items }), h('td', { class: 'num', text: fmt(sold.reduce((a, m) => a + m.v, 0)) })))));
+      h('tbody', {}, sold.map(soldRow),
+        setsSold.length ? h('tr', { class: 'grp' }, h('td', { colspan: '3', text: 'Set' })) : null,
+        setsSold.map(soldRow),
+        h('tr', { class: 'tot' }, h('td', { text: setsSold.length ? 'Jumlah (item tanpa set)' : 'Jumlah' }), h('td', { class: 'num', text: R.items }), h('td', { class: 'num', text: fmt([...sold, ...setsSold].reduce((a, m) => a + m.v, 0)) })))));
 
   body.replaceChildren(kpis, h('div', { class: 'rep-grid' },
     h('div', { class: 'stack' }, chartCard, itemsCard),
@@ -1896,18 +2078,20 @@ function renderMenuAdmin() {
         h('h2', {}, c, h('span', { class: 'count zero', text: arr.length })),
         moveCats && !q && allCats.length > 1 ? mv('cat-' + c, `Susun kategori ${c}`, ci <= 0, ci >= allCats.length - 1, d => moveCat(c, d)) : null),
       h('div', { class: 'mrows' }, arr.map((i, idx) => {
-        const on = i.avail !== false;
+        const on = i.avail !== false, isSet = isSetItem(i), bad = isSet ? setPartsBad(i.mods) : [];
         return h('div', { class: 'mrow' + (on ? '' : ' off') },
           moveItems ? (arr.length > 1 ? mv('item-' + i.id, `Susun ${i.name}`, idx === 0, idx === arr.length - 1, d => moveItem(i, d)) : h('div', { class: 'mv', 'aria-hidden': 'true', style: 'width:28px' })) : null,
           h('div', { class: 'mrow-main' }, h('strong', { text: i.name }),
-            i.mods && i.mods.length ? h('span', { class: 'muted small', text: i.mods.map(m => m.n + (toSen(m.p) ? ' +' + fmt(toSen(m.p)) : '')).join(' · ') }) : null),
+            isSet ? h('span', { class: 'muted small', text: i.mods && i.mods.length ? 'Isi: ' + i.mods.map(m => m.n).join(' + ') : 'Isi set belum ditulis' }) :
+            i.mods && i.mods.length ? h('span', { class: 'muted small', text: i.mods.map(m => m.n + (toSen(m.p) ? ' +' + fmt(toSen(m.p)) : '')).join(' · ') }) : null,
+            bad.length ? h('span', { class: 'err small', text: `Set ini tidak digunakan: ${bad.map(t => `“${t}”`).join(', ')} tidak sepadan dengan item atau kategori.` }) : null),
           h('span', { class: 'price', text: fmt(toSen(i.price)) }),
-          h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': `${i.name} ada stok`, disabled: !S.canWrite,
+          h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': isSet ? `${i.name} aktif` : `${i.name} ada stok`, disabled: !S.canWrite,
             onclick: async e => {
               const b = e.currentTarget; b.disabled = true;
-              try { await W(() => S.store.saveItem({ ...clone(i), avail: !on })); toast(`${i.name}: ${on ? 'ditanda habis' : 'ada semula'}`); }
+              try { await W(() => S.store.saveItem({ ...clone(i), avail: !on })); toast(`${i.name}: ${isSet ? (on ? 'set ditutup' : 'set aktif semula') : (on ? 'ditanda habis' : 'ada semula')}`); }
               catch (err) { toast(writeErrMsg(err), true); b.disabled = false; }
-            } }, h('span', { class: 'knob' }), h('span', { class: 'sw-lbl', text: on ? 'Ada' : 'Habis' })),
+            } }, h('span', { class: 'knob' }), h('span', { class: 'sw-lbl', text: isSet ? (on ? 'Aktif' : 'Tutup') : (on ? 'Ada' : 'Habis') })),
           h('button', { class: 'btn sm edit', type: 'button', disabled: !S.canWrite, onclick: () => openItemForm(i) }, 'Ubah'));
       })));
   }));
@@ -1946,6 +2130,24 @@ function openItemForm(item) {
     const dl = h('datalist', { id: 'cat-list' }, cats().map(c => h('option', { value: c })));
     const mods = h('textarea', { id: 'i-mods', rows: '4', value: modsText(item && item.mods), placeholder: 'Ais, 0.30\nKurang manis\nTambah telur, 1.50' });
     const avail = h('input', { type: 'checkbox', id: 'i-avail', checked: item ? item.avail !== false : true });
+    // In category "Set" the same fields describe a set: its price, its parts, and whether it is used.
+    const modsLbl = h('span'), modsHint = h('span', { class: 'hint' }), availLbl = h('span'), partsBox = h('div', { class: 'parts-prev' });
+    const setMode = () => {
+      const on = isSetCat(cat.value);
+      modsLbl.textContent = on ? 'Isi set' : 'Pilihan tambahan';
+      modsHint.textContent = on ? 'Satu baris setiap isi: nama item (cth. “Cheesy”), kategori (cth. “Classic Pizza”) atau kategori dengan saiz (cth. “Minuman (Classic)”). Tulis “2 x Classic Pizza” untuk dua. Harga set diberi sendiri bila troli ada semua isi.'
+        : 'Satu pilihan setiap baris. Tambah harga selepas koma jika ada caj, cth. “Ais, 0.30”.';
+      mods.placeholder = on ? 'Classic Pizza\nMinuman (Classic)' : 'Ais, 0.30\nKurang manis\nTambah telur, 1.50';
+      availLbl.textContent = on ? 'Aktif (harga set diberi automatik)' : 'Ada stok (boleh dijual)';
+      const goods = S.menu.filter(i => !isSetItem(i) && (!item || i.id !== item.id));
+      partsBox.replaceChildren(...(on ? mods.value.split('\n').map(x => x.trim()).filter(Boolean).map(x => {
+        const p = parsePart(x.replace(/\s*[,=|+]\s*(?:RM\s*)?\d+(?:\.\d{1,2})?\s*$/i, '')), t = partTest(p.t, goods);
+        const names = t ? goods.filter(t).map(i => i.name) : [];
+        return h('p', { class: t ? 'small muted' : 'small err' }, h('strong', { text: (p.q > 1 ? p.q + ' × ' : '') + p.t + ': ' }),
+          t ? (names.length > 5 ? names.slice(0, 5).join(', ') + ` dan ${names.length - 5} lagi` : names.join(', ')) : 'tiada item atau kategori sepadan');
+      }) : []));
+    };
+    cat.addEventListener('input', setMode); mods.addEventListener('input', setMode);
     const err = h('p', { class: 'err', role: 'alert' });
     const save = h('button', { class: 'btn primary', type: 'submit' }, isNew ? 'Tambah item' : 'Simpan');
     const form = h('form', { class: 'form', novalidate: true, onsubmit: async e => {
@@ -1956,14 +2158,20 @@ function openItemForm(item) {
       if (!guardWrite()) return;
       save.disabled = true; err.textContent = '';
       const rec = { id: item ? item.id : uid(), name: n, price: r2(toSen(pr)), cat: cat.value.trim().slice(0, 30), mods: parseMods(mods.value), avail: avail.checked };
+      if (isSetCat(rec.cat)) {
+        if (!rec.mods.length) { err.textContent = 'Tulis isi set, satu baris setiap isi.'; save.disabled = false; mods.focus(); return; }
+        const bad = setPartsBad(rec.mods);
+        if (bad.length) { err.textContent = `“${bad[0]}” tidak sepadan dengan mana-mana item atau kategori. Semak ejaan.`; save.disabled = false; mods.focus(); return; }
+        rec.mods = rec.mods.map(m => ({ n: m.n, p: 0 }));
+      }
       if (item && item.sort != null) rec.sort = item.sort;
       try { await W(() => S.store.saveItem(rec)); toast(isNew ? `${n} ditambah` : `${n} dikemas kini`); close(); }
       catch (ex) { err.textContent = writeErrMsg(ex); save.disabled = false; }
     } },
       h('label', {}, 'Nama item', name),
       h('div', { class: 'two' }, h('label', {}, 'Harga (RM)', price), h('label', {}, 'Kategori', cat, dl)),
-      h('label', {}, 'Pilihan tambahan', mods, h('span', { class: 'hint', text: 'Satu pilihan setiap baris. Tambah harga selepas koma jika ada caj, cth. “Ais, 0.30”.' })),
-      h('label', { class: 'check' }, avail, 'Ada stok (boleh dijual)'),
+      h('label', {}, modsLbl, mods, modsHint), partsBox,
+      h('label', { class: 'check' }, avail, availLbl),
       err,
       h('div', { class: 'modal-actions' },
         !isNew ? h('button', { class: 'btn danger', type: 'button', onclick: ev => armConfirm(ev.currentTarget, 'Sahkan padam', async () => {
@@ -1973,6 +2181,7 @@ function openItemForm(item) {
         h('button', { class: 'btn', type: 'button', onclick: close }, 'Batal'),
         save));
     box.append(mhead(isNew ? 'Item baru' : 'Ubah item'), form);
+    setMode();
   });
 }
 
